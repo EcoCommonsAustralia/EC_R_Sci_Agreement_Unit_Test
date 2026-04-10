@@ -1,0 +1,217 @@
+# Scientific Unit Test for Maxent at the EcoCommons Platform
+
+Author details: Xiang Zhao
+
+Contact details: support\@ecocommons.org.au
+
+Copyright statement: This script is the product of the EcoCommons platform. Please refer to the EcoCommons website for more details: https://www.ecocommons.org.au/
+
+Date: March 2026
+
+# Script information
+
+This QMD documents the process and details of how we create the unit test to cross-validation the scientific output (mainly the continuous prediction, not the future prediction) of the Maxent algorithm at the EcoCommons Platform,
+
+# Objectives
+
+1.  Document the species data, environmental variables and configuration that we used in Maxent.jar to make the benchmark layer (continuous prediction).
+2.  Produce a continuous prediction layer as a benchmark layer for platform test.
+3.  Reformat species data, environmental variables to the format required by the EcoCommons Platfrom.
+
+### Maxent.jar version
+
+3.4.4
+
+### Maxent.jar species data and environmental variables
+
+We used the Maxent software's tutorial data. And we keep an original version of the data at here for reproducibility. （\~/ecocommons/tests/algo_scientific_check_test/maxent_tutorial-data_3_4_4/tutorial-data.zip）
+
+Species: Bradypus Variegatus
+
+Note: ecoreg is the only categorical environmental layer.
+
+![](images/clipboard-2024522097.png)
+
+### Maxent.jar configuration
+
+We use auto features with Linear, Quadratic, Product and Hinge features ticked.
+
+Output format is Cloglog
+
+![](images/clipboard-1299357308.png)
+
+Basic Parameters
+
+![](images/clipboard-1532367673.png)
+
+Advanced Parameters
+
+![](images/clipboard-2751743526.png)
+
+Experimental Parameters
+
+![](images/clipboard-470174972.png)
+
+Result
+
+bradypus_variegatus_avg.asc
+
+bradypus_variegatus_stddev.asc
+
+we need to turn these two asc to geotiff and plot them.
+
+```{r}
+
+library(terra)
+library(here)
+
+avg <- rast(here(
+  "..",
+  "ecocommons",
+  "tests",
+  "algo_scientific_check_test",
+  "maxent_tutorial-data_3_4_4",
+  "outputs",
+  "bradypus_variegatus_avg.tif"
+))
+
+std <- rast(here(
+  "..",
+  "ecocommons",
+  "tests",
+  "algo_scientific_check_test",
+  "maxent_tutorial-data_3_4_4",
+  "outputs",
+  "bradypus_variegatus_stddev.tif"
+))
+
+# Combine into one SpatRaster
+r_stack <- c(avg, std)
+names(r_stack) <- c("Average", "StdDev")
+
+library(tidyterra)
+library(ggplot2)
+
+# Plot
+p <- autoplot(r_stack) +
+  scale_fill_viridis_c() +
+  labs(
+    title = "Bradypus variegatus - Prediction Mean vs Uncertainty",
+    fill = "Value"
+  ) +
+  theme_bw()
+
+print(p)
+
+```
+
+Agreement between Maxent.jar and the EcoCommons Platform output
+
+```{r}
+
+EC_compare_rasters <- function(r1_path,
+                               r2_path,
+                               threshold = NULL,
+                               method = c("pearson", "spearman")) {
+  
+  library(terra)
+  
+  method <- match.arg(method)
+  
+  # Load rasters
+  r1 <- rast(r1_path)
+  r2 <- rast(r2_path)
+  
+  # Align rasters (important)
+  if (!compareGeom(r1, r2, stopOnError = FALSE)) {
+    r2 <- resample(r2, r1)
+  }
+  
+  # Stack and extract values
+  s <- c(r1, r2)
+  df <- na.omit(as.data.frame(s, xy = FALSE))
+  colnames(df) <- c("r1", "r2")
+  
+  # Continuous metrics
+  correlation <- cor(df$r1, df$r2, method = method)
+  rmse <- sqrt(mean((df$r1 - df$r2)^2))
+  mae <- mean(abs(df$r1 - df$r2))
+  
+  results <- list(
+    correlation = correlation,
+    rmse = rmse,
+    mae = mae
+  )
+  
+  # Optional: binary agreement
+  if (!is.null(threshold)) {
+    df$r1_bin <- ifelse(df$r1 >= threshold, 1, 0)
+    df$r2_bin <- ifelse(df$r2 >= threshold, 1, 0)
+    
+    tp <- sum(df$r1_bin == 1 & df$r2_bin == 1)
+    tn <- sum(df$r1_bin == 0 & df$r2_bin == 0)
+    fp <- sum(df$r1_bin == 0 & df$r2_bin == 1)
+    fn <- sum(df$r1_bin == 1 & df$r2_bin == 0)
+    
+    sensitivity <- tp / (tp + fn)
+    specificity <- tn / (tn + fp)
+    tss <- sensitivity + specificity - 1
+    
+    results$binary <- list(
+      threshold = threshold,
+      confusion_matrix = matrix(
+        c(tn, fp, fn, tp),
+        nrow = 2,
+        byrow = TRUE,
+        dimnames = list(
+          "r1" = c("0", "1"),
+          "r2" = c("0", "1")
+        )
+      ),
+      sensitivity = sensitivity,
+      specificity = specificity,
+      tss = tss
+    )
+  }
+  
+  return(results)
+}
+```
+
+```{r}
+
+res <- EC_compare_rasters(
+  "~/dev/EC_R_1.3.2.2/ecocommons/tests/algo_scientific_check_test/maxent_tutorial-data_3_4_4/outputs/bradypus_variegatus_avg.tif",
+  "~/dev/EC_R_1.3.2.2/ecocommons/tests/algo_scientific_check_test/maxent_tutorial-data_3_4_4/outputs/Proj_current_bradypus.variegatus_maxent_cloglog.tif",
+  threshold = 0.5
+)
+
+res
+
+```
+
+![](https://raw.githubusercontent.com/EcoCommons-Australia-2024-2026/ec-notebook_site/main/images/EC_breaker_nobackgoundcolor.png)
+
+# References
+
+Steven J. Phillips, Miroslav Dudík, Robert E. Schapire. \[Internet\] Maxent software for modeling species niches and distributions (Version 3.4.4). Available from url: http://biodiversityinformatics.amnh.org/open_source/maxent/. Accessed on 2026-3-26.
+
+Steven J. Phillips. 2009. A Brief Tutorial on Maxent. Network of Conservation Educators and Practitioners, Center for Biodiversity and Conservation, American Museum of Natural History. Lessons in Conservation, Vol. 3, pp. 108-135.
+
+![](https://raw.githubusercontent.com/EcoCommons-Australia-2024-2026/ec-notebook_site/main/images/EC_section_break.png)
+
+EcoCommons received investment (<https://doi.org/10.3565/chbq-mr75>) from the Australian Research Data Commons (ARDC). The ARDC is enabled by the National Collaborative Research Infrastructure Strategy (NCRIS).
+
+::: {align="center"}
+**Our partner**
+:::
+
+![](https://raw.githubusercontent.com/EcoCommons-Australia-2024-2026/ec-notebook_site/main/images/updated_ourpartner_2025.png)
+
+# **How to Cite EcoCommons**
+
+If you use EcoCommons in your research, please cite the platform as follows:
+
+> EcoCommons Australia 2026. *EcoCommons Australia – a collaborative commons for ecological and environmental modelling*, Queensland Cyber Infrastructure Foundation, Brisbane, Queensland. Available at: <https://data–explorer.app.ecocommons.org.au/> (Accessed: MM DD, YYYY). <https://doi.org/10.3565/chbq-mr75>
+
+You can download the citation file for EcoCommons Australia here: [Download the BibTeX file](reference.bib)

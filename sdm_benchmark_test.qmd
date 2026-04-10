@@ -1,0 +1,556 @@
+# Scientific Unit Test for Algorithms at the EcoCommons Platform
+
+Author details: Xiang Zhao, Claude Sonnet 4.6 (Anthropic)
+
+Contact details: support\@ecocommons.org.au
+
+Copyright statement: This script is the product of the EcoCommons platform. Please refer to the EcoCommons website for more details: https://www.ecocommons.org.au/
+
+Date: April 2026
+
+# Script information
+
+This QMD documents the process and details of how we create the unit test to cross-validate the scientific output (mainly the continuous prediction, not the future prediction) of the GLM, Bioclim, and Random Forest algorithms at the EcoCommons Platform.
+
+# Objectives
+
+1.  Document the species data, environmental variables and configuration that we used to make the benchmark prediction layers.
+2.  Produce continuous prediction layers as benchmark layers for platform tests.
+3.  Reformat species data and environmental variables to the format required by the EcoCommons Platform.
+
+Species: Bradypus Variegatus
+
+# Part 1 — Species occurrence data
+
+```{r load-dismo}
+# Load the dismo library, which provides SDM functions and example datasets.
+# The bradypus.csv file contains known occurrence records (lon/lat) for
+# Bradypus variegatus (three-toed sloth) bundled with the dismo package.
+library(dismo)
+file <- paste(system.file(package="dismo"), "/ex/bradypus.csv", sep="")
+# this is the file we will use:
+file
+```
+
+```{r read-bradypus}
+ # read it — the CSV has three columns: species name, lon, lat
+ bradypus <- read.table(file, header=TRUE, sep=",")
+ # inspect the values of the file
+ # first rows
+ head(bradypus)
+```
+
+```{r subset-coordinates}
+ # We only need columns 2 and 3 (lon and lat).
+ # The first column (species name) is dropped; spatial functions only
+ # require coordinates.
+ bradypus <- bradypus[,2:3]
+ head(bradypus)
+```
+
+# Part 2 — Background (absence) points
+
+```{r setup-background-mask}
+ # Get the file names of predictor rasters bundled with dismo.
+ # These are bioclimatic variables (bio1, bio5, bio6, bio7, bio8,
+ # bio12, bio16, bio17) from WorldClim plus a terrestrial biome layer.
+ # All layers share the same extent, resolution and projection (WGS84).
+files <- list.files(
+  path = paste(system.file(package = "dismo"), "/ex", sep = ""),
+  pattern = "grd",
+  full.names = TRUE
+)
+ # Use the first raster as a spatial mask: cells with NA (e.g. ocean)
+ # are excluded from background sampling.
+ mask <- raster(files[1])
+ # Sample 500 random background points from the valid land area.
+ # Set seed to assure that the examples will always
+ # have the same random sample.
+ set.seed(1963)
+ bg <- randomPoints(mask, 500)
+```
+
+```{r plot-background-strategies}
+ # Visualise two background sampling strategies side by side.
+ # Left:  500 random points from the entire land area (global).
+ # Right: 50 points restricted to a bounding box (red rectangle) covering
+ #        the known range of Bradypus in South America.
+ # Restricting the extent reduces spatial sorting bias and focuses
+ # background on the ecologically relevant region.
+
+ # set up the plotting area for two maps
+ par(mfrow=c(1,2))
+ plot(!is.na(mask), legend=FALSE)
+ points(bg, cex=0.5)
+ # now we repeat the sampling, but limit
+ # the area of sampling using a spatial extent
+ e <- extent(-80, -53, -39, -22)
+ bg2 <- randomPoints(mask, 50, ext=e)
+ plot(!is.na(mask), legend=FALSE)
+ plot(e, add=TRUE, col='red')
+ points(bg2, cex=0.5)
+```
+
+# Part 3 — Environmental predictor variables
+
+| Variable | Description                            |
+|----------|----------------------------------------|
+| bio1     | Mean annual temperature (°C × 10)      |
+| bio5     | Max temperature of warmest month       |
+| bio6     | Min temperature of coldest month       |
+| bio7     | Temperature annual range (bio5 − bio6) |
+| bio8     | Mean temperature of wettest quarter    |
+| bio12    | Annual precipitation (mm)              |
+| bio16    | Precipitation of wettest quarter (mm)  |
+| bio17    | Precipitation of driest quarter (mm)   |
+| biome    | WWF terrestrial biome (categorical)    |
+
+```{r list-predictor-files}
+ # List all .grd raster files in the dismo examples directory.
+ # The above finds all the files with extension "grd" in the
+ # examples ("ex") directory of the dismo package. You do not
+ # need such a complex statement to get your own files.
+ files <- list.files(path=paste(system.file(package="dismo"),
+                                '/ex', sep=''), pattern='grd',
+                     full.names=TRUE)
+ files
+```
+
+```{r stack-predictors}
+ # Stack individual rasters into a RasterStack for simultaneous extraction.
+ # Layer names: bio1, bio12, bio16, bio17, bio5, bio6, bio7, bio8, biome.
+ # Resolution: 0.5 degrees. Extent: Americas (-125 to -32, -56 to 40).
+ predictors <- stack(files)
+ predictors
+ names(predictors)
+```
+
+```{r build-sdmdata}
+ # Extract predictor values at presence locations (Bradypus occurrences)
+ # and at 500 random background points, then combine into one data.frame.
+ # Column 'pb': 1 = presence record, 0 = background point.
+ presvals <- extract(predictors, bradypus)
+ # setting random seed to always create the same
+ # random set of points for this example
+ set.seed(0)
+ backgr <- randomPoints(predictors, 500)
+ absvals <- extract(predictors, backgr)
+ pb <- c(rep(1, nrow(presvals)), rep(0, nrow(absvals)))
+ sdmdata <- data.frame(cbind(pb, rbind(presvals, absvals)))
+ # 'biome' is a categorical variable — declare it as a factor so GLM
+ # treats it correctly rather than as a continuous numeric predictor.
+ sdmdata[,'biome'] = as.factor(sdmdata[,'biome'])
+ head(sdmdata)
+```
+
+# Part 4 — Cross-validation benchmark
+
+```{r cv-setup-reload}
+ # -----------------------------------------------------------------------
+ # CROSS-VALIDATION SETUP
+ # Re-load the predictor stack and occurrence data with a clean workspace
+ # to ensure reproducibility. This follows the standard setup in
+ # Hijmans & Elith (2017) Ch. 8, used consistently across all algorithms.
+ # -----------------------------------------------------------------------
+ files <- list.files("algo_scientific_check_test/benchmark_input_data/predictors",
+                     pattern='grd', full.names=TRUE)
+ predictors <- stack(files)
+ bradypus <- read.csv("algo_scientific_check_test/benchmark_input_data/occurrence/bradypus.csv")
+ # Drop the species-name column; keep only lon and lat.
+ bradypus <- bradypus[,-1]
+ presvals <- extract(predictors, bradypus)
+ backgr <- read.csv("algo_scientific_check_test/benchmark_input_data/background/background_500_seed0.csv")
+ absvals <- extract(predictors, backgr)
+ pb <- c(rep(1, nrow(presvals)), rep(0, nrow(absvals)))
+ sdmdata <- data.frame(cbind(pb, rbind(presvals, absvals)))
+ sdmdata[,'biome'] = as.factor(sdmdata[,'biome'])
+```
+
+```{r cv-kfold-presence}
+ # Remove the categorical 'biome' layer to create 'pred_nf' (no factors).
+ # Models that cannot handle categorical variables (e.g. Bioclim) need
+ # a continuous-only predictor stack.
+ pred_nf <- dropLayer(predictors, 'biome')
+
+ # Partition presence records into 5 folds using k-fold splitting.
+ # Group 1 is the held-out test set; groups 2–5 are the training set.
+ # k-fold ensures each presence record is used for testing exactly once.
+ group <- kfold(bradypus, 5)
+ pres_train <- bradypus[group != 1, ]
+ pres_test <- bradypus[group == 1, ]
+
+ # Define the spatial extent for predictions. Restricting to this
+ # rectangular area (-90 to -32 lon, -33 to 23 lat) speeds up processing
+ # and focuses the output on the species' potential range.
+ ext = extent(-90, -32, -33, 23)
+```
+
+```{r cv-background-split}
+ # Sample 1000 background points within the study extent.
+ # extf = 1.25 slightly expands the sampling window beyond the prediction
+ # extent, so background points are not hard-clipped to the boundary.
+ # Apply k-fold to background separately from presence to ensure
+ # consistent train/test splits for model evaluation.
+ backg <- read.csv("algo_scientific_check_test/benchmark_input_data/background/background_cv_1000_seed0.csv")
+ group <- kfold(backg, 5)
+ backg_train <- backg[group != 1, ]
+ backg_test <- backg[group == 1, ]
+
+ # Visualise the spatial distribution of all training and test points:
+ #   green '+' = presence training   blue '+' = presence test
+ #   yellow '-' = background training  black '-' = background test
+ r = raster(pred_nf, 1)
+ plot(!is.na(r), col=c('white', 'light grey'), legend=FALSE)
+ plot(ext, add=TRUE, col='red', lwd=2)
+ points(backg_train, pch='-', cex=0.5, col='yellow')
+ points(backg_test, pch='-', cex=0.5, col='black')
+ points(pres_train, pch= '+', col='green')
+ points(pres_test, pch='+', col='blue')
+```
+
+## Bioclim
+
+```{r bioclim-fit}
+# BIOCLIM — presence-only profile method (Booth et al. 2014).
+# Measures similarity of any location to the percentile distribution of
+# environmental values at known occurrence sites. Only uses presence data
+# (pres_train); background points are not required. pred_nf (no factors)
+# is used because Bioclim only accepts continuous predictor layers.
+bc <- bioclim(pred_nf, pres_train)
+```
+
+```{r bioclim-evaluate}
+ # evaluate() computes AUC, point-biserial correlation, and the threshold
+ # maximising TPR+TNR on the held-out test fold.
+ # threshold(e, 'spec_sens') returns the value that maximises the sum of
+ # sensitivity + specificity — a common choice for converting a continuous
+ # prediction to a binary presence/absence map.
+ e <- evaluate(pres_test, backg_test, bc, pred_nf)
+ pb <- predict(pred_nf, bc, ext=ext, progress='')
+ tr <- threshold(e, 'spec_sens')
+ pb
+```
+
+```{r bioclim-plot}
+ # Map the continuous Bioclim suitability across the study extent.
+ # Values near 1 indicate environments closely matching occurrence sites.
+ plot(pb, main='Bioclim, raw values')
+```
+
+```{r bioclim-save}
+dir.create("algo_scientific_check_test/benchmark_predictions", recursive = TRUE, showWarnings = FALSE)
+writeRaster(pb,
+            filename  = "algo_scientific_check_test/benchmark_predictions/bradypus_variegatus_bioclim.tif",
+            format    = "GTiff",
+            overwrite = TRUE)
+```
+
+## GLM
+
+```{r glm-envtrain}
+ # GENERALIZED LINEAR MODEL (GLM) — regression method.
+ # Combine presence and background training coordinates, then extract
+ # all predictor values at those locations.
+ train <- rbind(pres_train, backg_train)
+ pb_train <- c(rep(1, nrow(pres_train)), rep(0, nrow(backg_train)))
+ envtrain <- extract(predictors, train)
+ # Build a data.frame with pa (presence=1 / background=0) and predictor
+ # values. 'biome' must be a factor with all 14 levels declared, even if
+ # not all levels appear in the training data, to avoid errors when
+ # predict() is applied to the full raster.
+ envtrain <- data.frame( cbind(pa=pb_train, envtrain) )
+ envtrain[,'biome'] = factor(envtrain[,'biome'], levels=1:14)
+ head(envtrain)
+```
+
+```{r glm-fit-predict}
+ # Fit GLM with Gaussian family and identity link.
+ # The identity link outputs raw linear predictor values (not bounded
+ # to 0–1), interpreted as a continuous habitat suitability index.
+ # This configuration matches the EcoCommons platform GLM used for
+ # the benchmark prediction.
+ #
+ # Variables: bio1 (mean annual temp), bio5 (max temp warmest month),
+ # bio6 (min temp coldest month), bio7 (temp annual range),
+ # bio8 (mean temp of wettest quarter), bio12 (annual precip),
+ # bio16 (precip of wettest quarter), bio17 (precip of driest quarter).
+ # 'biome' is excluded because the identity-link GLM cannot be applied
+ # across the full raster when a factor layer is included.
+gm2 <- glm(pa ~ bio1+bio5 + bio6 + bio7 + bio8 + bio12 + bio16 + bio17,
+           family = gaussian(link = "identity"), data=envtrain)
+
+# Generate a continuous prediction raster over the study extent.
+# predict() applies the fitted GLM coefficients cell by cell.
+pg <- predict(predictors, gm2, ext=ext)
+plot(pg, main='GLM/gaussian, raw values')
+writeRaster(pg,
+            filename  = "algo_scientific_check_test/benchmark_predictions/bradypus_variegatus_glm_gaussian.tif",
+            format    = "GTiff",
+            overwrite = TRUE)
+```
+
+## RF
+
+```{r rf-fit-predict}
+ # RANDOM FOREST — machine learning method (Breiman 2001).
+ # Because 'pa' is numeric (not a factor), randomForest runs in regression
+ # mode and produces a continuous suitability output, which is more
+ # appropriate for SDM than classification mode.
+ # Uses the same 8 bioclimatic variables as the GLM above.
+ library(randomForest)
+ model <- pa ~ bio1 + bio5 + bio6 + bio7 + bio8 + bio12 + bio16 + bio17
+ rf1 <- randomForest(model, data=envtrain)
+ pr <- predict(predictors, rf1, ext=ext)
+ plot(pr, main='Random Forest, regression')
+ writeRaster(pr,
+             filename  = "algo_scientific_check_test/benchmark_predictions/bradypus_variegatus_rf.tif",
+             format    = "GTiff",
+             overwrite = TRUE)
+```
+
+## GBM_Anguilla_australis
+
+Species: *Anguilla australis* (short-finned eel), New Zealand. Data source: `dismo` package built-in dataset (`Anguilla_train`, `Anguilla_test`, `Anguilla_grids`). Reference: Elith, J., Leathwick, J.R. and Hastie, T. (2008). Boosted regression trees for ecological modelling. *Journal of Animal Ecology*, 77, 802–813. Tutorial: https://rspatial.org/raster/sdm/9_sdm_brt.html
+
+| Predictor  | Description                      |
+|------------|----------------------------------|
+| SegSumT    | Segment summer air temperature   |
+| SegTSeas   | Segment temperature seasonality  |
+| SegLowFlow | Segment low flow index           |
+| DSDist     | Distance to coast (downstream)   |
+| DSMaxSlope | Maximum downstream slope         |
+| USAvgT     | Upstream average air temperature |
+| USRainDays | Upstream days with rain \> 25 mm |
+| USSlope    | Upstream average slope           |
+| USNative   | Upstream native forest cover     |
+| DSDam      | Presence of dam downstream       |
+| Method     | Fishing method (categorical)     |
+| LocSed     | Localised sediment (weighted)    |
+
+```{r angaus-fit}
+library(dismo)
+library(gbm)
+data(Anguilla_train)
+angaus.tc5.lr005 <- gbm.step(
+  data            = Anguilla_train,
+  gbm.x           = 3:14,
+  gbm.y           = 2,
+  family          = "bernoulli",
+  tree.complexity = 5,
+  learning.rate   = 0.005,
+  bag.fraction    = 0.5
+)
+```
+
+```{r angaus-spatial-predict}
+# Spatial prediction across New Zealand river grids (Anguilla_grids).
+# 'Method' is a categorical predictor not available as a raster layer,
+# so it is supplied as a constant value ('electric') via the const argument.
+# The prediction is masked to the river network extent.
+data(Anguilla_grids)
+
+Method <- factor("electric", levels = levels(Anguilla_train$Method))
+add    <- data.frame(Method)
+
+p_angaus <- predict(Anguilla_grids, angaus.tc5.lr005,
+                    const   = add,
+                    n.trees = angaus.tc5.lr005$gbm.call$best.trees,
+                    type    = "response")
+p_angaus <- mask(p_angaus, raster(Anguilla_grids, 1))
+plot(p_angaus, main = "Anguilla australis — BRT prediction")
+writeRaster(p_angaus,
+            filename  = "algo_scientific_check_test/benchmark_predictions/anguilla_australis_gbm.tif",
+            format    = "GTiff",
+            overwrite = TRUE)
+```
+
+## Maxent
+
+### Maxent.jar version
+
+3.4.4
+
+### Species data and environmental variables
+
+We used the Maxent software's tutorial data (Bradypus variegatus). A copy is kept at `algo_scientific_check_test/maxent_tutorial-data_3_4_4/` for reproducibility.
+
+Note: `ecoreg` is the only categorical environmental layer.
+
+![](images/clipboard-2024522097.png)
+
+### Maxent.jar configuration
+
+Auto features with Linear, Quadratic, Product and Hinge features enabled. Output format: Cloglog.
+
+![](images/clipboard-1299357308.png)
+
+Basic Parameters
+
+![](images/clipboard-1532367673.png)
+
+Advanced Parameters
+
+![](images/clipboard-2751743526.png)
+
+Experimental Parameters
+
+![](images/clipboard-470174972.png)
+
+### Benchmark rasters
+
+The benchmark outputs (`bradypus_variegatus_avg.tif`, `bradypus_variegatus_stddev.tif`) were produced by Maxent.jar and are stored in `algo_scientific_check_test/maxent_tutorial-data_3_4_4/outputs/`.
+
+```{r maxent-plot-benchmark}
+library(terra)
+library(here)
+library(tidyterra)
+library(ggplot2)
+
+avg <- rast(here(
+  "algo_scientific_check_test",
+  "maxent_tutorial-data_3_4_4",
+  "outputs",
+  "bradypus_variegatus_avg.tif"
+))
+
+p <- ggplot() +
+  geom_spatraster(data = avg) +
+  scale_fill_viridis_c(na.value = NA) +
+  labs(
+    title = "Bradypus variegatus - Maxent Average Prediction",
+    fill = "Value"
+  ) +
+  theme_bw()
+
+print(p)
+```
+
+# Part 5 — Agreement between benchmark and EcoCommons Platform output
+
+`EC_compare_rasters()` compares a benchmark raster against the corresponding EcoCommons Platform output. It returns Pearson/Spearman correlation, RMSE, MAE, and optionally binary agreement metrics (sensitivity, specificity, TSS) at a given threshold.
+
+```{r ec-compare-rasters-fn}
+EC_compare_rasters <- function(r1_path,
+                               r2_path,
+                               threshold = NULL,
+                               method = c("pearson", "spearman")) {
+
+  library(terra)
+
+  method <- match.arg(method)
+
+  # Load rasters
+  r1 <- rast(r1_path)
+  r2 <- rast(r2_path)
+
+  # Align rasters (important)
+  if (!compareGeom(r1, r2, stopOnError = FALSE)) {
+    r2 <- resample(r2, r1)
+  }
+
+  # Stack and extract values
+  s <- c(r1, r2)
+  df <- na.omit(as.data.frame(s, xy = FALSE))
+  colnames(df) <- c("r1", "r2")
+
+  # Continuous metrics
+  correlation <- cor(df$r1, df$r2, method = method)
+  rmse <- sqrt(mean((df$r1 - df$r2)^2))
+  mae <- mean(abs(df$r1 - df$r2))
+
+  results <- list(
+    correlation = correlation,
+    rmse = rmse,
+    mae = mae
+  )
+
+  # Optional: binary agreement
+  if (!is.null(threshold)) {
+    df$r1_bin <- ifelse(df$r1 >= threshold, 1, 0)
+    df$r2_bin <- ifelse(df$r2 >= threshold, 1, 0)
+
+    tp <- sum(df$r1_bin == 1 & df$r2_bin == 1)
+    tn <- sum(df$r1_bin == 0 & df$r2_bin == 0)
+    fp <- sum(df$r1_bin == 0 & df$r2_bin == 1)
+    fn <- sum(df$r1_bin == 1 & df$r2_bin == 0)
+
+    sensitivity <- tp / (tp + fn)
+    specificity <- tn / (tn + fp)
+    tss <- sensitivity + specificity - 1
+
+    results$binary <- list(
+      threshold = threshold,
+      confusion_matrix = matrix(
+        c(tn, fp, fn, tp),
+        nrow = 2,
+        byrow = TRUE,
+        dimnames = list(
+          "r1" = c("0", "1"),
+          "r2" = c("0", "1")
+        )
+      ),
+      sensitivity = sensitivity,
+      specificity = specificity,
+      tss = tss
+    )
+  }
+
+  return(results)
+}
+```
+
+## Bioclim
+
+<!-- TODO: Add Bioclim comparison once EcoCommons Platform output is available. -->
+
+## GLM
+
+<!-- TODO: Add GLM comparison once EcoCommons Platform output is available. -->
+
+## RF
+
+<!-- TODO: Add RF comparison once EcoCommons Platform output is available. -->
+
+## GBM
+
+<!-- TODO: Add GBM comparison once EcoCommons Platform output is available. -->
+
+## Maxent
+
+```{r maxent-compare}
+res <- EC_compare_rasters(
+  "algo_scientific_check_test/maxent_tutorial-data_3_4_4/outputs/bradypus_variegatus_avg.tif",
+  "algo_scientific_check_test/maxent_tutorial-data_3_4_4/outputs/Proj_current_bradypus.variegatus_maxent_cloglog.tif",
+  threshold = 0.5
+)
+
+res
+```
+
+![](https://raw.githubusercontent.com/EcoCommons-Australia-2024-2026/ec-notebook_site/main/images/EC_breaker_nobackgoundcolor.png)
+
+# References
+
+Steven J. Phillips, Miroslav Dudík, Robert E. Schapire. \[Internet\] Maxent software for modeling species niches and distributions (Version 3.4.4). Available from url: http://biodiversityinformatics.amnh.org/open_source/maxent/. Accessed on 2026-3-26.
+
+Steven J. Phillips. 2009. A Brief Tutorial on Maxent. Network of Conservation Educators and Practitioners, Center for Biodiversity and Conservation, American Museum of Natural History. Lessons in Conservation, Vol. 3, pp. 108-135.
+
+Hijmans, R.J. and Elith, J. 2017. *Species distribution modeling with R*. Available via the dismo package vignette.
+
+![](https://raw.githubusercontent.com/EcoCommons-Australia-2024-2026/ec-notebook_site/main/images/EC_section_break.png)
+
+EcoCommons received investment (<https://doi.org/10.3565/chbq-mr75>) from the Australian Research Data Commons (ARDC). The ARDC is enabled by the National Collaborative Research Infrastructure Strategy (NCRIS).
+
+::: {align="center"}
+**Our partner**
+:::
+
+![](https://raw.githubusercontent.com/EcoCommons-Australia-2024-2026/ec-notebook_site/main/images/updated_ourpartner_2025.png)
+
+# **How to Cite EcoCommons**
+
+If you use EcoCommons in your research, please cite the platform as follows:
+
+> EcoCommons Australia 2026. *EcoCommons Australia – a collaborative commons for ecological and environmental modelling*, Queensland Cyber Infrastructure Foundation, Brisbane, Queensland. Available at: <https://data–explorer.app.ecocommons.org.au/> (Accessed: MM DD, YYYY). <https://doi.org/10.3565/chbq-mr75>
+
+You can download the citation file for EcoCommons Australia here: [Download the BibTeX file](reference.bib)
