@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>BRT — dismo::gbm.step() argument reference</title>
+  <style>
+
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ background-color: #f8f8f8; }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ef2929; } 
+code span.an { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.at { color: #204a87; } 
+code span.bn { color: #0000cf; } 
+code span.cf { color: #204a87; font-weight: bold; } 
+code span.ch { color: #4e9a06; } 
+code span.cn { color: #8f5902; } 
+code span.co { color: #8f5902; font-style: italic; } 
+code span.cv { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.do { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.dt { color: #204a87; } 
+code span.dv { color: #0000cf; } 
+code span.er { color: #a40000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #0000cf; } 
+code span.fu { color: #204a87; font-weight: bold; } 
+code span.im { } 
+code span.in { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.kw { color: #204a87; font-weight: bold; } 
+code span.op { color: #ce5c00; font-weight: bold; } 
+code span.ot { color: #8f5902; } 
+code span.pp { color: #8f5902; font-style: italic; } 
+code span.sc { color: #ce5c00; font-weight: bold; } 
+code span.ss { color: #4e9a06; } 
+code span.st { color: #4e9a06; } 
+code span.va { color: #000000; } 
+code span.vs { color: #4e9a06; } 
+code span.wa { color: #8f5902; font-weight: bold; font-style: italic; } 
+</style>
+  <style type="text/css">@page { size: A4 portrait; margin: 14mm; }
+body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;line-height:1.4;max-width:820px;margin:1.5rem auto;padding:0 1rem;color:#111;font-size:13px}
+h1{font-size:20px;border-bottom:2px solid #2c7fb8;padding-bottom:.25rem;margin:0 0 .3rem}
+h2{font-size:15px;border-bottom:1px solid #ddd;padding-bottom:.15rem;margin:1rem 0 .4rem;page-break-after:avoid}
+table{border-collapse:collapse;width:100%;margin:.4rem 0;page-break-inside:avoid}
+th,td{border:1px solid #bbb;padding:4px 7px;text-align:left;vertical-align:top}
+th{background:#eef5fb}
+code{background:#f2f2f2;padding:0 3px;border-radius:3px;font-size:12px}
+pre{background:#f6f8fa;padding:9px;border:1px solid #e1e4e8;border-radius:5px;overflow:auto;page-break-inside:avoid;font-size:11.5px}
+pre code{background:none;padding:0}
+em{color:#555}
+@media print { body{margin:0;font-size:11.5px} a{color:#111;text-decoration:none} }
+</style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">BRT — dismo::gbm.step() argument reference</h1>
+</header>
+<h1 id="brt-dismogbm.step-argument-reference">BRT —
+<code>dismo::gbm.step()</code> argument reference</h1>
+<p><em>Engine: <code>dismo</code> 1.3-16 → <code>gbm</code> (2.2.3
+installed / 2.3.1 latest). Used by EcoCommons
+<code>EC_modelling_brt()</code>.</em></p>
+<p><strong>Signature</strong></p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">gbm.step</span>(data, gbm.x, gbm.y,</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>         <span class="at">offset =</span> <span class="cn">NULL</span>, <span class="at">fold.vector =</span> <span class="cn">NULL</span>,</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>         <span class="at">tree.complexity =</span> <span class="dv">1</span>, <span class="at">learning.rate =</span> <span class="fl">0.01</span>, <span class="at">bag.fraction =</span> <span class="fl">0.75</span>,</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>         <span class="at">site.weights =</span> <span class="fu">rep</span>(<span class="dv">1</span>, <span class="fu">nrow</span>(data)), <span class="at">var.monotone =</span> <span class="fu">rep</span>(<span class="dv">0</span>, <span class="fu">length</span>(gbm.x)),</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>         <span class="at">n.folds =</span> <span class="dv">10</span>, <span class="at">prev.stratify =</span> <span class="cn">TRUE</span>, <span class="at">family =</span> <span class="st">&quot;bernoulli&quot;</span>,</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>         <span class="at">n.trees =</span> <span class="dv">50</span>, <span class="at">step.size =</span> n.trees, <span class="at">max.trees =</span> <span class="dv">10000</span>,</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>         <span class="at">tolerance.method =</span> <span class="st">&quot;auto&quot;</span>, <span class="at">tolerance =</span> <span class="fl">0.001</span>,</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>         <span class="at">plot.main =</span> <span class="cn">TRUE</span>, <span class="at">plot.folds =</span> <span class="cn">FALSE</span>, <span class="at">verbose =</span> <span class="cn">TRUE</span>, <span class="at">silent =</span> <span class="cn">FALSE</span>,</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>         <span class="at">keep.fold.models =</span> <span class="cn">FALSE</span>, <span class="at">keep.fold.vector =</span> <span class="cn">FALSE</span>, <span class="at">keep.fold.fit =</span> <span class="cn">FALSE</span>, ...)</span></code></pre></div>
+<h2 id="required-data-response">Required — data &amp; response</h2>
+<table>
+<thead>
+<tr>
+<th>argument</th>
+<th>default</th>
+<th>value / options</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>data</code></td>
+<td>—</td>
+<td>training data frame</td>
+</tr>
+<tr>
+<td><code>gbm.x</code></td>
+<td>—</td>
+<td>predictor columns (names or indices)</td>
+</tr>
+<tr>
+<td><code>gbm.y</code></td>
+<td>—</td>
+<td>response column (name or index)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="case-weights-per-site-inputs">Case weights &amp; per-site
+inputs</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>argument</th>
+<th>default</th>
+<th>other options / allowed values</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>site.weights</code></td>
+<td><code>rep(1, n)</code> (unit)</td>
+<td>any non-negative vector of length <code>nrow(data)</code>;
+<strong>down-weighted</strong>
+<code>ifelse(pa==1, 1, prNum/bgNum)</code> = EcoCommons default; or
+custom</td>
+</tr>
+<tr>
+<td><code>var.monotone</code></td>
+<td><code>rep(0, p)</code></td>
+<td>per-predictor: <strong>−1</strong> decreasing, <strong>0</strong>
+none, <strong>+1</strong> increasing</td>
+</tr>
+<tr>
+<td><code>offset</code></td>
+<td><code>NULL</code></td>
+<td>numeric offset vector</td>
+</tr>
+<tr>
+<td><code>fold.vector</code></td>
+<td><code>NULL</code></td>
+<td>integer vector assigning rows to CV folds</td>
+</tr>
+</tbody>
+</table>
+<h2 id="boosting-hyper-parameters">Boosting hyper-parameters</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>argument</th>
+<th>default</th>
+<th>other options / range</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tree.complexity</code></td>
+<td><code>1</code></td>
+<td>positive integer; 1 = additive, 2–5 for interactions</td>
+</tr>
+<tr>
+<td><code>learning.rate</code></td>
+<td><code>0.01</code></td>
+<td><code>0 &lt; lr ≤ 1</code>; typically 0.001–0.1</td>
+</tr>
+<tr>
+<td><code>bag.fraction</code></td>
+<td><code>0.75</code></td>
+<td><code>0 &lt; f ≤ 1</code>; commonly 0.5–0.75</td>
+</tr>
+<tr>
+<td><code>family</code></td>
+<td><code>&quot;bernoulli&quot;</code></td>
+<td><code>&quot;poisson&quot;</code>, <code>&quot;laplace&quot;</code>,
+<code>&quot;gaussian&quot;</code></td>
+</tr>
+<tr>
+<td><code>n.trees</code></td>
+<td><code>50</code></td>
+<td>positive integer (initial trees)</td>
+</tr>
+<tr>
+<td><code>step.size</code></td>
+<td><code>n.trees</code> (50)</td>
+<td>positive integer (trees added per CV step)</td>
+</tr>
+<tr>
+<td><code>max.trees</code></td>
+<td><code>10000</code></td>
+<td>positive integer (upper cap)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="cross-validation-stopping-rule">Cross-validation &amp; stopping
+rule</h2>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>argument</th>
+<th>default</th>
+<th>other options</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>n.folds</code></td>
+<td><code>10</code></td>
+<td>integer ≥ 2 (commonly 5 or 10)</td>
+</tr>
+<tr>
+<td><code>prev.stratify</code></td>
+<td><code>TRUE</code></td>
+<td><code>FALSE</code> (bernoulli presence/absence only)</td>
+</tr>
+<tr>
+<td><code>tolerance.method</code></td>
+<td><code>&quot;auto&quot;</code></td>
+<td><code>&quot;fixed&quot;</code> (only these two — else error)</td>
+</tr>
+<tr>
+<td><code>tolerance</code></td>
+<td><code>0.001</code></td>
+<td>positive number (relative if <code>&quot;auto&quot;</code>, absolute if
+<code>&quot;fixed&quot;</code>)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="output-diagnostics-logical-truefalse">Output / diagnostics —
+logical <code>TRUE</code>/<code>FALSE</code></h2>
+<table>
+<thead>
+<tr>
+<th>argument</th>
+<th>default</th>
+<th></th>
+<th>argument</th>
+<th>default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>plot.main</code></td>
+<td><code>TRUE</code></td>
+<td></td>
+<td><code>keep.fold.models</code></td>
+<td><code>FALSE</code></td>
+</tr>
+<tr>
+<td><code>plot.folds</code></td>
+<td><code>FALSE</code></td>
+<td></td>
+<td><code>keep.fold.vector</code></td>
+<td><code>FALSE</code></td>
+</tr>
+<tr>
+<td><code>verbose</code></td>
+<td><code>TRUE</code></td>
+<td></td>
+<td><code>keep.fold.fit</code></td>
+<td><code>FALSE</code></td>
+</tr>
+<tr>
+<td><code>silent</code></td>
+<td><code>FALSE</code></td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2 id="pass-through-...-gbmgbm">Pass-through <code>...</code> →
+<code>gbm::gbm()</code></h2>
+<table>
+<thead>
+<tr>
+<th>argument</th>
+<th>default</th>
+<th>note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>n.minobsinnode</code></td>
+<td><code>10</code></td>
+<td>min observations per terminal node</td>
+</tr>
+<tr>
+<td><code>keep.data</code></td>
+<td>—</td>
+<td>keep a copy of the data in the object (T/F)</td>
+</tr>
+<tr>
+<td><em>(other <code>gbm</code> args)</em></td>
+<td></td>
+<td>forwarded to the underlying engine</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<p><strong>The knobs that matter for SDM tuning:</strong>
+<code>tree.complexity</code>, <code>learning.rate</code>,
+<code>bag.fraction</code>, <code>n.folds</code>, <code>family</code>,
+and <code>site.weights</code>. Everything else is usually left at
+defaults or is output/bookkeeping.</p>
+</body>
+</html>

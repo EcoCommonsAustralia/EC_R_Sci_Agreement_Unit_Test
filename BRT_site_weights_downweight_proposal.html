@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>Proposal: background down-weighting for presence–background BRT</title>
+  <style>
+
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ background-color: #f8f8f8; }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ef2929; } 
+code span.an { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.at { color: #204a87; } 
+code span.bn { color: #0000cf; } 
+code span.cf { color: #204a87; font-weight: bold; } 
+code span.ch { color: #4e9a06; } 
+code span.cn { color: #8f5902; } 
+code span.co { color: #8f5902; font-style: italic; } 
+code span.cv { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.do { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.dt { color: #204a87; } 
+code span.dv { color: #0000cf; } 
+code span.er { color: #a40000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #0000cf; } 
+code span.fu { color: #204a87; font-weight: bold; } 
+code span.im { } 
+code span.in { color: #8f5902; font-weight: bold; font-style: italic; } 
+code span.kw { color: #204a87; font-weight: bold; } 
+code span.op { color: #ce5c00; font-weight: bold; } 
+code span.ot { color: #8f5902; } 
+code span.pp { color: #8f5902; font-style: italic; } 
+code span.sc { color: #ce5c00; font-weight: bold; } 
+code span.ss { color: #4e9a06; } 
+code span.st { color: #4e9a06; } 
+code span.va { color: #000000; } 
+code span.vs { color: #4e9a06; } 
+code span.wa { color: #8f5902; font-weight: bold; font-style: italic; } 
+</style>
+  <style type="text/css">body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;line-height:1.55;max-width:900px;margin:2rem auto;padding:0 1.2rem;color:#222}
+h1,h2,h3{line-height:1.25}h1{border-bottom:2px solid #2c7fb8;padding-bottom:.3rem}
+h2{border-bottom:1px solid #ddd;padding-bottom:.2rem;margin-top:2rem}
+table{border-collapse:collapse;width:100%;margin:1rem 0}
+th,td{border:1px solid #ccc;padding:6px 10px;text-align:left;vertical-align:top}
+th{background:#eef5fb}tr:nth-child(even){background:#fafafa}
+code{background:#f4f4f4;padding:1px 4px;border-radius:3px}
+pre{background:#f6f8fa;padding:12px;border-radius:6px;overflow:auto;border:1px solid #e1e4e8}
+pre code{background:none;padding:0}
+blockquote{border-left:4px solid #f0ad4e;background:#fff8ec;margin:1rem 0;padding:.5rem 1rem;color:#444}
+#TOC{background:#f8f9fa;border:1px solid #e1e4e8;border-radius:6px;padding:.5rem 1rem 1rem}
+</style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">Proposal: background down-weighting for
+presence–background BRT</h1>
+</header>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#proposal-default-site.weights-to-background-down-weighting-for-presencebackground-brt" id="toc-proposal-default-site.weights-to-background-down-weighting-for-presencebackground-brt">Proposal:
+default <code>site.weights</code> to background down-weighting for
+presence–background BRT</a>
+<ul>
+<li><a href="#summary" id="toc-summary">Summary</a></li>
+<li><a href="#motivation-the-calibration-gap-evidence" id="toc-motivation-the-calibration-gap-evidence">Motivation — the
+calibration gap (evidence)</a></li>
+<li><a href="#proposed-change" id="toc-proposed-change">Proposed
+change</a></li>
+<li><a href="#why-the-guard-matters" id="toc-why-the-guard-matters">Why
+the guard matters</a></li>
+<li><a href="#scope-impact" id="toc-scope-impact">Scope &amp;
+impact</a></li>
+<li><a href="#risks-considerations" id="toc-risks-considerations">Risks
+/ considerations</a></li>
+<li><a href="#verification-plan" id="toc-verification-plan">Verification
+plan</a></li>
+<li><a href="#recommendation" id="toc-recommendation">Recommendation</a></li>
+<li><a href="#references" id="toc-references">References</a></li>
+</ul></li>
+</ul>
+</nav>
+<h1 id="proposal-default-site.weights-to-background-down-weighting-for-presencebackground-brt">Proposal:
+default <code>site.weights</code> to background down-weighting for
+presence–background BRT</h1>
+<p><strong>Status:</strong> proposal (follows the shipped
+<code>site.weights = NULL</code> under-fitting fix)
+<strong>Component:</strong> <code>R/EC_modelling_brt.R</code>
+(EcoCommons R package) <strong>Type:</strong> internal default change —
+<strong>no UI change, no new configuration, no schema change</strong>
+<strong>Severity:</strong> MEDIUM — affects probability
+<em>calibration</em> (not ranking) of every presence–background BRT
+job.</p>
+<h2 id="summary">Summary</h2>
+<p>EcoCommons BRT currently defaults <code>site.weights</code> to
+<strong>unit weights</strong> (<code>rep(1, n)</code>) — the fix that
+resolved the earlier under-fitting bug
+([[BRT_site_weights_underfit_bug]]). That fix restored correct model
+<em>fitting</em>, but with unit weights on presence–background data the
+fitted probabilities are <strong>compressed toward the base
+rate</strong> (species prevalence), because the model “sees” the true,
+very low prevalence of presences among background points.</p>
+<p>The established SDM convention for presence–background boosted
+regression trees (Elith, Leathwick &amp; Hastie 2008; Valavi et
+al. 2021) is to <strong>down-weight the background</strong> so that the
+total background weight equals the total presence weight:</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>site.weights <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(pa <span class="sc">==</span> <span class="dv">1</span>, <span class="dv">1</span>, prNum <span class="sc">/</span> bgNum)   <span class="co"># prNum, bgNum = #presences, #background</span></span></code></pre></div>
+<p>This proposal is to make that the internal default for the
+<strong>presence–background</strong> case. It can be done entirely
+inside the existing <code>is.null(site.weights)</code> branch of
+<code>EC_modelling_brt()</code> — <strong>no user-facing change of any
+kind.</strong></p>
+<h2 id="motivation-the-calibration-gap-evidence">Motivation — the
+calibration gap (evidence)</h2>
+<p>A cross-implementation agreement test was added comparing EcoCommons
+BRT against an independent reference built with Valavi et al. (2021)’s
+exact <code>dismo::gbm.step</code> config (down-weighted background), on
+the <code>nsw14</code> NCEAS species (315 presences + background, real
+NSW rasters). Both sides use the <strong>same engine, same data, same
+seed</strong>; the only material difference is the weighting.</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 22%" />
+<col style="width: 51%" />
+</colgroup>
+<thead>
+<tr>
+<th>metric</th>
+<th>value</th>
+<th>interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Spearman</strong> (rank)</td>
+<td><strong>0.966</strong></td>
+<td>spatial suitability pattern agrees almost perfectly</td>
+</tr>
+<tr>
+<td><strong>Pearson</strong> (magnitude)</td>
+<td><strong>0.667</strong></td>
+<td>probability <em>scales</em> differ substantially</td>
+</tr>
+</tbody>
+</table>
+<p>Prediction distributions over the projection grid:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>mean</th>
+<th>sd</th>
+<th>range</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>EcoCommons BRT (unit weights)</td>
+<td><strong>0.028</strong></td>
+<td>0.068</td>
+<td>0.00–0.89</td>
+</tr>
+<tr>
+<td>Valavi BRT (down-weighted)</td>
+<td><strong>0.223</strong></td>
+<td>0.261</td>
+<td>0.02–0.90</td>
+</tr>
+</tbody>
+</table>
+<p>EcoCommons’ probabilities sit squished around the base rate (~0.03 =
+256/8190), while the down-weighted reference spreads across the full
+range. <strong>The two rank every cell the same way; they place those
+ranks on different probability scales.</strong> Down-weighting produces
+the better-calibrated, conventional presence–background output.</p>
+<h2 id="proposed-change">Proposed change</h2>
+<p>Inside <code>EC_modelling_brt()</code>, at the existing
+default-weight branch (currently
+<code>R/EC_modelling_brt.R:74–77</code>), replace the unit-weight
+default with a <strong>presence–background down-weighting
+default</strong>, guarded so that presence–<strong>true-absence</strong>
+data keeps unit weights:</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>site_weights <span class="ot">&lt;-</span> model_options_brt<span class="sc">$</span>brt.site.weights</span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">is.null</span>(site_weights)) {</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>  sp        <span class="ot">&lt;-</span> model_compute<span class="sc">@</span>data.species          <span class="co"># 1 = presence, 0 = true absence, NA = background</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>  n_pres    <span class="ot">&lt;-</span> <span class="fu">sum</span>(sp <span class="sc">==</span> <span class="dv">1</span>, <span class="at">na.rm =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>  n_bg      <span class="ot">&lt;-</span> <span class="fu">sum</span>(<span class="fu">is.na</span>(sp))                       <span class="co"># pseudo-absence / background</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>  n_trueabs <span class="ot">&lt;-</span> <span class="fu">sum</span>(sp <span class="sc">==</span> <span class="dv">0</span>, <span class="at">na.rm =</span> <span class="cn">TRUE</span>)</span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>  <span class="cf">if</span> (n_trueabs <span class="sc">==</span> <span class="dv">0</span> <span class="sc">&amp;&amp;</span> n_bg <span class="sc">&gt;</span> <span class="dv">0</span>) {</span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Presence-background: down-weight background so total background weight</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>    <span class="co"># equals total presence weight (Elith et al. 2008; Valavi et al. 2021).</span></span>
+<span id="cb2-11"><a href="#cb2-11" aria-hidden="true" tabindex="-1"></a>    site_weights <span class="ot">&lt;-</span> <span class="fu">ifelse</span>(brt.data<span class="sc">$</span>pa <span class="sc">==</span> <span class="dv">1</span>, <span class="dv">1</span>, n_pres <span class="sc">/</span> n_bg)</span>
+<span id="cb2-12"><a href="#cb2-12" aria-hidden="true" tabindex="-1"></a>  } <span class="cf">else</span> {</span>
+<span id="cb2-13"><a href="#cb2-13" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Presence-absence (real absences present): keep unit weights and rely on</span></span>
+<span id="cb2-14"><a href="#cb2-14" aria-hidden="true" tabindex="-1"></a>    <span class="co"># prev.stratify for the fold split.</span></span>
+<span id="cb2-15"><a href="#cb2-15" aria-hidden="true" tabindex="-1"></a>    site_weights <span class="ot">&lt;-</span> <span class="fu">rep</span>(<span class="dv">1</span>, <span class="fu">nrow</span>(brt.data))</span>
+<span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>  }</span>
+<span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>}</span></code></pre></div>
+<p>Everything needed is already available: <code>brt.data$pa</code>
+(built at line 60) and <code>model_compute@data.species</code> (used at
+lines 46/52 to split occurrence vs absence). Nothing is read from
+<code>EC.params</code>, so <strong>no JSON field, no UI control, and no
+change to <code>EC_options_brt()</code></strong> is required —
+<code>brt.site.weights</code> stays <code>NULL</code> and continues to
+mean “compute the default.”</p>
+<h2 id="why-the-guard-matters">Why the guard matters</h2>
+<p>Down-weighting is the correct convention for
+presence–<strong>background</strong> data, where the “0”s are sampled
+pseudo-absences, not observations. For
+presence–<strong>true-absence</strong> data (real surveyed absences),
+the negatives are genuine observations and should not be discounted;
+there, <code>prev.stratify</code> already balances the cross-validation
+folds. EcoCommons can distinguish the two cases with no extra input —
+background rows arrive as <code>NA</code> in
+<code>model_compute@data.species</code>, true absences as <code>0</code>
+— so the correct scheme is selected automatically per job.</p>
+<h2 id="scope-impact">Scope &amp; impact</h2>
+<ul>
+<li><strong>Presence–background jobs:</strong> probabilities become
+spread/calibrated instead of compressed; <code>best.trees</code> and the
+fitted model change. Ranking (and therefore thresholded maps, AUC, and
+variable importance ordering) is essentially unchanged.</li>
+<li><strong>Presence–absence jobs:</strong> unchanged (guarded to unit
+weights).</li>
+<li><strong>Backward compatibility:</strong> output values for
+presence–background jobs will differ from previous runs. This is a
+deliberate, one-time calibration improvement, not a regression.</li>
+</ul>
+<h2 id="risks-considerations">Risks / considerations</h2>
+<ul>
+<li><strong>Silent behaviour change.</strong> As with the original fix,
+there is no user-visible signal. Recommend surfacing the fitted
+<code>best.trees</code> and the weighting scheme used
+(<code>&quot;unit&quot;</code> / <code>&quot;background-downweighted&quot;</code>) in the
+run outputs so the behaviour is auditable.</li>
+<li><strong>Very small presence counts.</strong>
+<code>n_pres / n_bg</code> can make each background point’s weight tiny;
+<code>gbm.step</code> handles this (it is the standard scheme), but
+pathological cases (e.g. <code>n_pres</code> in single digits) should be
+smoke-tested.</li>
+</ul>
+<h2 id="verification-plan">Verification plan</h2>
+<ol type="1">
+<li><strong>New cross-implementation test already in place</strong> —
+<code>test-sdm_projection_agreement.R</code> (“BRT nsw14 projection
+agrees with Valavi reference”). With this change, EcoCommons vs the
+down-weighted Valavi benchmark should move from <strong>Pearson ≈ 0.67 →
+≈ 1.0</strong> (Spearman stays ~0.97). This directly confirms the
+calibration gap closes.</li>
+<li><strong>Guard the existing Anguilla BRT test</strong> — it uses
+presence + provided absence. Confirm the guard keeps it on unit weights
+(no true-absence-count of zero → the else branch), so its ≥ 0.95
+correlation is unaffected.</li>
+<li><strong>Full <code>test-EC_modelling_brt.R</code> + agreement
+suite</strong> — confirm no regressions.</li>
+</ol>
+<h2 id="recommendation">Recommendation</h2>
+<p>Adopt the down-weighting default for the presence–background case. It
+is a minimal, self- contained change (no UI, no config, no schema), it
+aligns EcoCommons BRT with the standard SDM convention and with the
+Valavi/NCEAS reference, and it measurably improves probability
+calibration while leaving spatial ranking — and presence–absence jobs —
+untouched. Pair it with surfacing the fitted <code>best.trees</code> /
+weighting scheme in outputs so the change is transparent.</p>
+<h2 id="references">References</h2>
+<ul>
+<li>Elith, J., Leathwick, J.R. &amp; Hastie, T. (2008) A working guide
+to boosted regression trees. <em>Journal of Animal Ecology</em> 77,
+802–813.</li>
+<li>Valavi, R., Guillera-Arroita, G., Lahoz-Monfort, J.J. &amp; Elith,
+J. (2021) Predictive performance of presence-only species distribution
+models: a benchmark study with reproducible code. <em>Ecological
+Monographs</em>.</li>
+<li>Companion: [[BRT_site_weights_underfit_bug]] — the prior
+<code>site.weights = NULL</code> fix.</li>
+</ul>
+</body>
+</html>
