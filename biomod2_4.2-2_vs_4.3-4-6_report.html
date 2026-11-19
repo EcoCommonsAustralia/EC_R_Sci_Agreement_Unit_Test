@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>biomod2 4.2-2 vs 4.3-4-6 — modelling options refactor</title>
+<style>
+  :root{
+    --ink:#1c2530; --muted:#5b6675; --line:#e3e8ef; --bg:#ffffff;
+    --old:#b4442e; --new:#1d6f42; --accent:#2c6fb8; --soft:#f5f8fc; --warn:#8a5a00;
+    --code-bg:#f6f8fa;
+  }
+  *{box-sizing:border-box}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+       color:var(--ink); line-height:1.55; margin:0; background:#eef1f5;}
+  .wrap{max-width:980px; margin:32px auto; background:var(--bg); padding:40px 48px 56px;
+        border-radius:10px; box-shadow:0 1px 4px rgba(0,0,0,.08);}
+  h1{font-size:1.7rem; line-height:1.25; margin:0 0 6px;}
+  h2{font-size:1.25rem; margin:34px 0 12px; padding-bottom:6px; border-bottom:2px solid var(--line);}
+  h3{font-size:1.02rem; margin:22px 0 8px; color:var(--accent);}
+  p{margin:10px 0;} small{color:var(--muted);}
+  .sub{color:var(--muted); font-size:.95rem; margin-top:0;}
+  .headline{background:var(--soft); border-left:4px solid var(--accent); padding:14px 18px;
+            border-radius:0 8px 8px 0; margin:18px 0 6px;}
+  .headline strong{color:var(--accent);}
+  table{border-collapse:collapse; width:100%; margin:14px 0; font-size:.93rem;}
+  th,td{border:1px solid var(--line); padding:8px 10px; vertical-align:top; text-align:left;}
+  th{background:#f0f4f9;}
+  thead th{position:relative;}
+  td.old,th.old{background:#fbf1ee;} td.new,th.new{background:#eef7f1;}
+  .old-h{color:var(--old);} .new-h{color:var(--new);}
+  code,pre{font-family:"SF Mono",ui-monospace,Menlo,Consolas,monospace;}
+  code{background:var(--code-bg); padding:1px 5px; border-radius:4px; font-size:.87em;}
+  pre{background:var(--code-bg); border:1px solid var(--line); border-radius:8px;
+      padding:14px 16px; overflow:auto; font-size:.85rem; line-height:1.5;}
+  pre .c{color:var(--muted);}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:16px;}
+  .card{border:1px solid var(--line); border-radius:8px; padding:0 16px 12px;}
+  .card.old{border-top:4px solid var(--old);} .card.new{border-top:4px solid var(--new);}
+  .card h3{margin-top:12px;}
+  .warn{background:#fdf6e9; border-left:4px solid var(--warn); padding:12px 16px;
+        border-radius:0 8px 8px 0; margin:16px 0;}
+  ul{margin:8px 0 8px 2px; padding-left:20px;} li{margin:5px 0;}
+  .tag{display:inline-block; font-size:.72rem; font-weight:600; padding:2px 7px; border-radius:10px;
+       vertical-align:middle;}
+  .tag.brk{background:#fdeae6; color:var(--old);} .tag.add{background:#e8f5ee; color:var(--new);}
+  .tag.chg{background:#eaf1fa; color:var(--accent);}
+  footer{margin-top:34px; padding-top:14px; border-top:1px solid var(--line); color:var(--muted);
+         font-size:.82rem;}
+  @media (max-width:760px){.wrap{padding:24px 18px} .grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>biomod2 <span class="old-h">4.2-2</span> vs <span class="new-h">4.3-4-6</span><br>the modelling-options refactor</h1>
+  <p class="sub">Prepared for the EcoCommons SDM backend · comparison drawn directly from the two CRAN source tarballs.</p>
+
+  <div class="headline">
+    <strong>biomod2 4.2-2 (2023-01-12) and 4.3-4-6 (2026-05) sit on opposite sides of biomod2's biggest-ever refactor.</strong>
+    The entire modelling-options mechanism was replaced. This is a <strong>breaking change</strong>, not an
+    incremental bump — the old <code>BIOMOD_ModelingOptions()</code> is now a deprecated no-op, and the
+    cross-validation arguments of <code>BIOMOD_Modeling()</code> were renamed wholesale.
+  </div>
+
+  <p style="margin-top:14px">
+    <small>
+      EcoCommons pins <b>4.2-2</b> in <code>renv.lock</code> / base image <code>ec-base-r4.2:1.2.0</code>
+      (<code>DESCRIPTION</code> only sets a floor, <code>biomod2 (&gt;= 4.1-2)</code>).
+      Latest CRAN release is <b>4.3-4-6</b> (published 2026-05-23).
+    </small>
+  </p>
+
+  <h2>1 &nbsp;The core difference — how modelling options are defined</h2>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width:22%"></th>
+        <th class="old">4.2-2 <span class="old-h">(EcoCommons)</span></th>
+        <th class="new">4.3-4-6 <span class="new-h">(latest)</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><b>Options constructor</b></td>
+        <td class="old"><code>BIOMOD_ModelingOptions(GLM=list(…), GBM=…, RF=…, MAXENT=…, …)</code> — per-algorithm <b>nested lists</b>, a single global set</td>
+        <td class="new"><code>bm_ModelingOptions(data.type, models, strategy, user.val, user.base, bm.format, calib.lines)</code> — <b>dataset-aware</b> options (per PA set / CV run)</td>
+      </tr>
+      <tr>
+        <td><b>Backing data</b></td>
+        <td class="old">none — defaults hard-coded inside the function</td>
+        <td class="new">two shipped datasets: <code>ModelsTable</code> (which package/function each model uses) + <code>OptionsBigboss</code> (curated default option values)</td>
+      </tr>
+      <tr>
+        <td><b>Strategy concept</b></td>
+        <td class="old">none — accept defaults or override slots by hand</td>
+        <td class="new"><code>strategy = 'default' | 'bigboss' | 'tuned' | 'user.defined'</code></td>
+      </tr>
+      <tr>
+        <td><b>Data-type awareness</b></td>
+        <td class="old">none — binary presence/absence only</td>
+        <td class="new"><code>data.type = binary | abundance | count | ordinal | relative | multiclass</code>; <code>.BIOMOD.options.default.correct()</code> auto-adjusts <code>type/method/family/distribution</code> per data type</td>
+      </tr>
+      <tr>
+        <td><b>Helpers</b></td>
+        <td class="old"><code>bm_DefaultModelingOptions()</code>, <code>Print_Default_ModelingOptions()</code></td>
+        <td class="new">removed — replaced by the strategy / <code>OptionsBigboss</code> system</td>
+      </tr>
+      <tr>
+        <td><b>Old constructor</b></td>
+        <td class="old">the working API</td>
+        <td class="new"><b><code>BIOMOD_ModelingOptions(...) → .Deprecated("bm_ModelingOptions")</code></b> — warns and returns nothing</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="warn">
+    <b>&ldquo;bigboss&rdquo; does not exist in 4.2-2</b> (zero references in the 4.2-2 source; it is a 4.3-era concept).
+    The EcoCommons agreement-test comments describe GLM/RF as using &ldquo;bigboss options&rdquo; — on a 4.2-2 install
+    that cannot be literally true, so it is worth double-checking what EcoCommons actually passes to biomod2.
+  </div>
+
+  <h2>2 &nbsp;How options reach <code>BIOMOD_Modeling()</code></h2>
+
+  <div class="grid2">
+    <div class="card old">
+      <h3 class="old-h">4.2-2 — precompute, pass via <code>bm.options</code></h3>
+<pre><span class="c"># build a global options object first</span>
+opt &lt;- BIOMOD_ModelingOptions(
+  GLM = list(type = 'quadratic',
+             test = 'AIC',
+             family = binomial('logit'),
+             interaction.level = 0))
+
+BIOMOD_Modeling(
+  bm.format,
+  bm.options      = opt,
+  nb.rep          = 1,
+  data.split.perc = 100,
+  do.full.models  = TRUE,
+  metric.eval     = c('KAPPA','TSS','ROC'),
+  prevalence      = NULL)</pre>
+    </div>
+    <div class="card new">
+      <h3 class="new-h">4.3-4-6 — strategy + user values inline</h3>
+<pre><span class="c"># no precompute; options via OPT.* strategy</span>
+BIOMOD_Modeling(
+  bm.format,
+  OPT.strategy  = 'bigboss',   <span class="c"># or default/tuned/user.defined</span>
+  OPT.user.val  = ...,
+  OPT.user.base = 'bigboss',
+  OPT.user      = ...,
+  CV.strategy   = 'random',
+  CV.nb.rep     = 1,
+  CV.perc       = 1,
+  metric.eval   = c('TSS','AUCroc'),
+  prevalence    = 0.5)</pre>
+    </div>
+  </div>
+
+  <p><small>The <code>strategy</code> values validated in 4.3's <code>bm_ModelingOptions()</code>:
+     <code>'default'</code> (raw package defaults), <code>'bigboss'</code> (biomod2's curated tuned defaults),
+     <code>'tuned'</code> (via <code>bm_Tuning</code>), <code>'user.defined'</code> (your values layered on a base of
+     <code>'default'</code> or <code>'bigboss'</code>).</small></p>
+
+  <h2>3 &nbsp;Other breaking / behavioural changes bundled in the jump</h2>
+
+  <h3>Cross-validation arguments renamed wholesale <span class="tag brk">breaking</span></h3>
+  <p>In <code>BIOMOD_Modeling()</code> the data-split controls changed completely:</p>
+  <table>
+    <thead><tr><th class="old">4.2-2</th><th class="new">4.3-4-6</th></tr></thead>
+    <tbody>
+      <tr>
+        <td class="old"><code>nb.rep</code>, <code>data.split.perc</code>, <code>data.split.table</code>, <code>do.full.models</code></td>
+        <td class="new"><code>CV.strategy</code>, <code>CV.nb.rep</code>, <code>CV.perc</code>, <code>CV.k</code>, <code>CV.balance</code>, <code>CV.env.var</code>, <code>CV.strat</code>, <code>CV.user.table</code>, <code>CV.do.full.models</code> &nbsp;+ new <code>models.pa</code> (per-model PA assignment)</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Default-value changes <span class="tag chg">changed</span></h3>
+  <ul>
+    <li><code>prevalence</code>: <code>NULL</code> → <b><code>0.5</code></b></li>
+    <li><code>metric.eval</code> default: <code>c('KAPPA','TSS','ROC')</code> → <code>NULL</code></li>
+    <li>Metric <code>ROC</code> renamed <b><code>AUCroc</code></b> (auto-switches if you still pass <code>ROC</code>); new <code>AUCprg</code> (Precision-Recall-Gain)</li>
+    <li>Projection scaling: choose <code>on_0_1000</code> vs <code>on_1_1000</code></li>
+    <li><code>scale.models = FALSE</code> confirmed as the default</li>
+  </ul>
+
+  <h3>New algorithms <span class="tag add">added</span></h3>
+  <ul>
+    <li><b>DNN</b> — deep neural network via the <code>cito</code> package (4.3-4), tuned with <code>cito::tune</code></li>
+    <li><b>RFd</b> — down-sampled random forest (4.2-6)</li>
+    <li><b>XGBOOST</b> — via <code>xgb.train</code> / <code>xgb.DMatrix</code>; upgraded to xgboost 3.x in 4.3-4-4 (tuning temporarily disabled)</li>
+  </ul>
+  <p><small>The <code>models=</code> default vector grew from
+     <code>ANN CTA FDA GAM GBM GLM MARS MAXENT MAXNET RF SRE</code> to additionally include
+     <code>DNN RFd XGBOOST</code>.</small></p>
+
+  <h3>MAXENT gained many options <span class="tag add">added</span> (4.3-2-1)</h3>
+  <p><code>togglelayerselected</code>, <code>maximumbackground</code>, <code>maximumiterations</code>,
+     <code>convergencethreshold</code>, <code>autofeature</code>, <code>jackknife</code>,
+     <code>writeclampgrid</code>, <code>writemess</code>, <code>logfile</code>, <code>verbose</code>.</p>
+
+  <h3>Tuning &amp; pseudo-absence fixes <span class="tag chg">changed</span></h3>
+  <ul>
+    <li><code>BIOMOD_Tuning</code> → <code>bm_Tuning</code> refactor; user-formula step-AIC bug fixed</li>
+    <li><code>bm_PseudoAbsences(strategy='user.defined')</code> with true absences fixed</li>
+    <li>New data classes carry <code>data.type</code>, <code>has.filter.raster</code>, <code>biomod2.version</code> slots; new <code>bm_ModelAnalysis</code> (residual analysis) and <code>BIOMOD_Report</code></li>
+  </ul>
+
+  <h2>4 &nbsp;What this means for EcoCommons</h2>
+  <p>
+    EcoCommons on <b>4.2-2</b> builds an options object with <code>BIOMOD_ModelingOptions()</code> and calls
+    <code>BIOMOD_Modeling(bm.options=, nb.rep=, data.split.perc=…)</code>. On <b>4.3-4-6</b>:
+  </p>
+  <ul>
+    <li><code>BIOMOD_ModelingOptions()</code> is a <b>deprecated no-op</b> → the options object becomes <code>NULL</code>.</li>
+    <li>The old CV arguments no longer exist → the <code>BIOMOD_Modeling()</code> calls <b>error out</b>.</li>
+  </ul>
+  <div class="warn">
+    <b>This is a real migration, not a drop-in upgrade.</b> It requires: (1) rewriting to
+    <code>bm_ModelingOptions()</code> + <code>OPT.strategy</code>/<code>OPT.user.*</code> + <code>CV.*</code>;
+    (2) a base-image rebuild (bump <code>renv.lock</code>/<code>renv-main.lock</code>, <code>ECR_BASEIMG_VERSION</code>,
+    and the <code>ci-test-env</code> tag); and (3) <b>regenerating every biomod2-based benchmark in the new pinned
+    container</b> — GLM / RF / MARS absolute outputs will shift, so the scientific-agreement benchmarks must be
+    re-derived in the same environment they are asserted against.
+  </div>
+
+  <h2>5 &nbsp;Summary</h2>
+  <table>
+    <thead><tr><th style="width:34%">Aspect</th><th class="old">4.2-2</th><th class="new">4.3-4-6</th></tr></thead>
+    <tbody>
+      <tr><td>Release date</td><td class="old">2023-01-12</td><td class="new">2026-05-07 (pub. 05-23)</td></tr>
+      <tr><td>Options API</td><td class="old"><code>BIOMOD_ModelingOptions()</code> nested lists</td><td class="new"><code>bm_ModelingOptions()</code> + strategy + <code>OptionsBigboss</code></td></tr>
+      <tr><td>Options file</td><td class="old"><code>R/BIOMOD_ModelingOptions.R</code></td><td class="new"><code>R/bm_ModelingOptions.R</code></td></tr>
+      <tr><td>Pass to modelling</td><td class="old"><code>bm.options=</code></td><td class="new"><code>OPT.strategy / OPT.user.*</code></td></tr>
+      <tr><td>Cross-validation</td><td class="old"><code>nb.rep / data.split.perc / data.split.table</code></td><td class="new"><code>CV.strategy / CV.nb.rep / CV.perc / CV.k / …</code></td></tr>
+      <tr><td>Data types</td><td class="old">binary only</td><td class="new">binary / abundance / count / ordinal / relative / multiclass</td></tr>
+      <tr><td>Models</td><td class="old">11 (ANN…SRE)</td><td class="new">14 (+ DNN, RFd, XGBOOST)</td></tr>
+      <tr><td>Back-compat</td><td class="old">—</td><td class="new">old constructor deprecated (no-op)</td></tr>
+    </tbody>
+  </table>
+
+  <footer>
+    Facts extracted directly from the CRAN source tarballs <code>biomod2_4.2-2.tar.gz</code> and
+    <code>biomod2_4.3-4-6.tar.gz</code> (NAMESPACE, <code>BIOMOD_Modeling.R</code>,
+    <code>BIOMOD_ModelingOptions.R</code> / <code>bm_ModelingOptions.R</code>, <code>DEPRECATED.R</code>,
+    and the bundled <code>vignettes/news.Rmd</code> changelog). EcoCommons pin verified in
+    <code>renv.lock</code> / <code>renv-main.lock</code> (biomod2 4.2-2). Report generated 2026-07-30.
+  </footer>
+
+</div>
+</body>
+</html>

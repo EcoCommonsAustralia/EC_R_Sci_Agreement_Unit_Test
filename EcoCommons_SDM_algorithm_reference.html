@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>EcoCommons SDM algorithms — engine, versions &amp; parameters</title>
+  <style>
+
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+
+ul.task-list[class]{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+font-size: inherit;
+width: 0.8em;
+margin: 0 0.8em 0.2em -1.6em;
+vertical-align: middle;
+}
+.display.math{display: block; text-align: center; margin: 0.5rem auto;}
+</style>
+  <style type="text/css">@page { size: A4 portrait; margin: 14mm; }
+body{font-family:-apple-system,Segoe UI,Helvetica,Arial,sans-serif;line-height:1.45;max-width:900px;margin:1.5rem auto;padding:0 1rem;color:#111;font-size:13px}
+h1{font-size:20px;border-bottom:2px solid #2c7fb8;padding-bottom:.25rem}
+h2{font-size:15px;border-bottom:1px solid #ddd;padding-bottom:.15rem;margin:1.1rem 0 .35rem;page-break-after:avoid}
+table{border-collapse:collapse;width:100%;margin:.4rem 0;page-break-inside:avoid}
+th,td{border:1px solid #bbb;padding:4px 7px;text-align:left;vertical-align:top}
+th{background:#eef5fb}
+code{background:#f2f2f2;padding:0 3px;border-radius:3px;font-size:12px}
+ul{margin:.3rem 0 .6rem}
+em{color:#555}
+#TOC{background:#f8f9fa;border:1px solid #e1e4e8;border-radius:6px;padding:.4rem 1rem .8rem;font-size:12px}
+@media print { body{margin:0;font-size:11.5px} a{color:#111;text-decoration:none} h2{page-break-inside:avoid} }
+</style>
+</head>
+<body>
+<header id="title-block-header">
+<h1 class="title">EcoCommons SDM algorithms — engine, versions &amp;
+parameters</h1>
+</header>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#ecocommons-sdm-algorithms-engine-package-versions-parameters" id="toc-ecocommons-sdm-algorithms-engine-package-versions-parameters">EcoCommons
+SDM algorithms — engine, package versions &amp; parameters</a>
+<ul>
+<li><a href="#overview-algorithm-real-r-package" id="toc-overview-algorithm-real-r-package">Overview — algorithm → real R
+package</a></li>
+<li><a href="#brt-boosted-regression-trees" id="toc-brt-boosted-regression-trees">BRT — Boosted Regression
+Trees</a></li>
+<li><a href="#gbm-generalized-boosting-model" id="toc-gbm-generalized-boosting-model">GBM — Generalized Boosting
+Model</a></li>
+<li><a href="#glm-generalized-linear-model" id="toc-glm-generalized-linear-model">GLM — Generalized Linear
+Model</a></li>
+<li><a href="#gam-generalized-additive-model" id="toc-gam-generalized-additive-model">GAM — Generalized Additive
+Model</a></li>
+<li><a href="#rf-random-forest" id="toc-rf-random-forest">RF — Random
+Forest</a></li>
+<li><a href="#mars-multivariate-adaptive-regression-splines" id="toc-mars-multivariate-adaptive-regression-splines">MARS —
+Multivariate Adaptive Regression Splines</a></li>
+<li><a href="#cta-classification-tree-analysis" id="toc-cta-classification-tree-analysis">CTA — Classification Tree
+Analysis</a></li>
+<li><a href="#fda-flexible-discriminant-analysis" id="toc-fda-flexible-discriminant-analysis">FDA — Flexible Discriminant
+Analysis</a></li>
+<li><a href="#ann-artificial-neural-network" id="toc-ann-artificial-neural-network">ANN — Artificial Neural
+Network</a></li>
+<li><a href="#maxent-maximum-entropy" id="toc-maxent-maximum-entropy">MaxEnt — Maximum Entropy</a></li>
+<li><a href="#bioclim-climate-envelope" id="toc-bioclim-climate-envelope">Bioclim — Climate Envelope</a></li>
+<li><a href="#sre-surface-range-envelope" id="toc-sre-surface-range-envelope">SRE — Surface Range
+Envelope</a></li>
+</ul></li>
+</ul>
+</nav>
+<h1 id="ecocommons-sdm-algorithms-engine-package-versions-parameters">EcoCommons
+SDM algorithms — engine, package versions &amp; parameters</h1>
+<p><em>EcoCommons R package <code>ecocommons</code>
+<strong>1.4.2</strong>. Schema files:
+<code>sdm-function/src/docs/*.json</code>. Package versions are those
+installed with this EcoCommons 1.4.x build.</em></p>
+<h2 id="overview-algorithm-real-r-package">Overview — algorithm → real R
+package</h2>
+<table>
+<colgroup>
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+</colgroup>
+<thead>
+<tr>
+<th>Algorithm</th>
+<th>EC function</th>
+<th>Framework</th>
+<th>Fitting call</th>
+<th>Underlying learner (version)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>BRT</strong></td>
+<td><code>EC_modelling_brt</code></td>
+<td><code>dismo</code> 1.3.16 (direct)</td>
+<td><code>dismo::gbm.step()</code></td>
+<td><code>gbm</code> 2.2.3</td>
+</tr>
+<tr>
+<td><strong>GBM</strong></td>
+<td><code>EC_modelling_gbm</code></td>
+<td><code>biomod2</code> 4.2.2</td>
+<td><code>BIOMOD_Modeling(models=&quot;GBM&quot;)</code></td>
+<td><code>gbm</code> 2.2.3</td>
+</tr>
+<tr>
+<td><strong>GLM</strong></td>
+<td><code>EC_modelling_glm</code></td>
+<td><code>biomod2</code> 4.2.2</td>
+<td><code>BIOMOD_Modeling(models=&quot;GLM&quot;)</code></td>
+<td><code>stats::glm</code> (base R)</td>
+</tr>
+<tr>
+<td><strong>GAM</strong></td>
+<td><code>EC_modelling_gam</code></td>
+<td><code>biomod2</code> 4.2.2</td>
+<td><code>BIOMOD_Modeling(models=&quot;GAM&quot;)</code></td>
+<td><code>mgcv</code> 1.9.4</td>
+</tr>
+<tr>
+<td><strong>RF</strong></td>
+<td><code>EC_modelling_rf</code></td>
+<td><code>biomod2</code> 4.2.2</td>
+<td><code>BIOMOD_Modeling(models=&quot;RF&quot;)</code></td>
+<td><code>randomForest</code> 4.7.1.2</td>
+</tr>
+<tr>
+<td><strong>MARS</strong></td>
+<td><code>EC_modelling_mars</code></td>
+<td><code>biomod2</code> 4.2.2</td>
+<td><code>BIOMOD_Modeling(models=&quot;MARS&quot;)</code></td>
+<td><code>earth</code> 5.3.5</td>
+</tr>
+<tr>
+<td><strong>CTA</strong></td>
+<td><code>EC_modelling_cta</code></td>
+<td><code>biomod2</code> 4.2.2</td>
+<td><code>BIOMOD_Modeling(models=&quot;CTA&quot;)</code></td>
+<td><code>rpart</code> 4.1.24</td>
+</tr>
+<tr>
+<td><strong>FDA</strong></td>
+<td><code>EC_modelling_fda</code></td>
+<td><code>biomod2</code> 4.2.2</td>
+<td><code>BIOMOD_Modeling(models=&quot;FDA&quot;)</code></td>
+<td><code>mda</code> 0.5.5</td>
+</tr>
+<tr>
+<td><strong>ANN</strong></td>
+<td><code>EC_modelling_ann</code></td>
+<td><code>biomod2</code> 4.2.2</td>
+<td><code>BIOMOD_Modeling(models=&quot;ANN&quot;)</code></td>
+<td><code>nnet</code> 7.3.20</td>
+</tr>
+<tr>
+<td><strong>MaxEnt</strong></td>
+<td><code>EC_modelling_maxent</code></td>
+<td><code>dismo</code> 1.3.16 (direct)</td>
+<td><code>dismo::maxent()</code></td>
+<td>maxent.jar (Java, bundled)</td>
+</tr>
+<tr>
+<td><strong>Bioclim</strong></td>
+<td><code>EC_modelling_bioclim</code></td>
+<td><code>dismo</code> 1.3.16 (direct)</td>
+<td><code>dismo::bioclim()</code></td>
+<td><code>dismo</code> (climate envelope)</td>
+</tr>
+<tr>
+<td><strong>SRE</strong></td>
+<td><code>EC_modelling_sre</code></td>
+<td><code>biomod2</code> 4.2.2</td>
+<td><code>BIOMOD_Modeling(models=&quot;SRE&quot;)</code></td>
+<td><code>biomod2</code> (surface range envelope)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Shared biomod2 parameters</strong> (present in every biomod2
+algorithm’s schema — GBM/GLM/GAM/RF/MARS/CTA/FDA/ANN/SRE):
+<code>random_seed, nb_run_eval, data_split, prevalence, var_import, rescale_all_models, do_full_models</code>.
+Per-algorithm sections below list only the
+<strong>algorithm-specific</strong> parameters on top of these.</p>
+<hr />
+<h2 id="brt-boosted-regression-trees">BRT — Boosted Regression
+Trees</h2>
+<ul>
+<li><strong>Engine:</strong> <code>dismo::gbm.step()</code>
+(<code>dismo</code> 1.3.16) → <code>gbm</code> 2.2.3. <em>Direct dismo
+call — not biomod2; does CV auto-tree-selection (Elith et
+al. 2008).</em></li>
+<li><strong>Schema params (<code>brt.json</code>):</strong>
+<code>tree_complexity, learning_rate, bag_fraction, n_folds, prev_stratify, family, n_trees, max_trees, tolerance_method, tolerance_value, random_seed</code></li>
+<li><strong>Note:</strong> <code>site.weights</code> is
+<strong>internal</strong> (background down-weighting) — not exposed.
+Full argument mapping in <code>dismo_gbm_step_BRT_reference</code>.</li>
+</ul>
+<h2 id="gbm-generalized-boosting-model">GBM — Generalized Boosting
+Model</h2>
+<ul>
+<li><strong>Engine:</strong> <code>biomod2</code> GBM →
+<code>gbm::gbm()</code> 2.2.3. <em>Fixed <code>n.trees</code>, no
+auto-selection (unlike BRT).</em></li>
+<li><strong>Schema params → <code>gbm::gbm</code> args:</strong>
+<code>distribution, n_trees, interaction_depth, n_minobsinnode, shrinkage, bag_fraction, train_fraction, cv_folds</code>
+(+ shared biomod2 params)</li>
+</ul>
+<h2 id="glm-generalized-linear-model">GLM — Generalized Linear
+Model</h2>
+<ul>
+<li><strong>Engine:</strong> <code>biomod2</code> GLM →
+<code>stats::glm()</code> (base R).</li>
+<li><strong>Schema params:</strong> <code>type</code>
+(simple/quadratic/polynomial), <code>interaction_level</code>,
+<code>test</code> (AIC/BIC/none), <code>family</code>,
+<code>mustart</code>, <code>control_epsilon</code>,
+<code>control_maxit</code>, <code>control_trace</code> (+ shared biomod2
+params)</li>
+</ul>
+<h2 id="gam-generalized-additive-model">GAM — Generalized Additive
+Model</h2>
+<ul>
+<li><strong>Engine:</strong> <code>biomod2</code> GAM →
+<code>mgcv::gam()</code> 1.9.4.</li>
+<li><strong>Schema params → <code>mgcv::gam</code> args:</strong>
+<code>k</code> (basis dimension), <code>method</code>,
+<code>optimizer</code>, <code>select</code>,
+<code>interaction_level</code>, <code>family</code>,
+<code>control_irls.reg</code>, <code>control_epsilon</code>,
+<code>control_maxit</code>, <code>control_mgcv.tol</code>,
+<code>control_mgcv.half</code>, <code>control_trace</code> (+ shared
+biomod2 params)</li>
+</ul>
+<h2 id="rf-random-forest">RF — Random Forest</h2>
+<ul>
+<li><strong>Engine:</strong> <code>biomod2</code> RF →
+<code>randomForest::randomForest()</code> 4.7.1.2.</li>
+<li><strong>Schema params → <code>randomForest</code> args:</strong>
+<code>do.classif</code> (classification vs regression),
+<code>ntree</code>, <code>mtry</code>, <code>nodesize</code>,
+<code>maxnodes</code> (+ shared biomod2 params)</li>
+</ul>
+<h2 id="mars-multivariate-adaptive-regression-splines">MARS —
+Multivariate Adaptive Regression Splines</h2>
+<ul>
+<li><strong>Engine:</strong> <code>biomod2</code> MARS →
+<code>earth::earth()</code> 5.3.5 (with <code>glm=binomial</code>,
+prevalence weights).</li>
+<li><strong>Schema params → <code>earth</code> args:</strong>
+<code>type</code>, <code>interaction_level</code> (→ degree),
+<code>nk</code>, <code>penalty</code>, <code>thresh</code>,
+<code>nprune</code>, <code>pmethod</code> (+ shared biomod2 params)</li>
+</ul>
+<h2 id="cta-classification-tree-analysis">CTA — Classification Tree
+Analysis</h2>
+<ul>
+<li><strong>Engine:</strong> <code>biomod2</code> CTA →
+<code>rpart::rpart()</code> 4.1.24.</li>
+<li><strong>Schema params → <code>rpart.control</code> args:</strong>
+<code>method</code>, <code>control_minbucket</code>,
+<code>control_minsplit</code>, <code>control_cp</code>,
+<code>control_maxcompete</code>, <code>control_maxsurrogate</code>,
+<code>control_usesurrogate</code>, <code>control_xval</code>,
+<code>control_surrogatestyle</code>, <code>control_maxdepth</code> (+
+shared biomod2 params)</li>
+</ul>
+<h2 id="fda-flexible-discriminant-analysis">FDA — Flexible Discriminant
+Analysis</h2>
+<ul>
+<li><strong>Engine:</strong> <code>biomod2</code> FDA →
+<code>mda::fda()</code> 0.5.5.</li>
+<li><strong>Schema params:</strong> <code>method</code> (+ shared
+biomod2 params)</li>
+</ul>
+<h2 id="ann-artificial-neural-network">ANN — Artificial Neural
+Network</h2>
+<ul>
+<li><strong>Engine:</strong> <code>biomod2</code> ANN →
+<code>nnet::nnet()</code> 7.3.20.</li>
+<li><strong>Schema params → <code>nnet</code> args:</strong>
+<code>nbcv</code> (CV to pick size/decay), <code>size</code> (hidden
+units), <code>decay</code>, <code>rang</code>, <code>maxit</code> (+
+shared biomod2 params)</li>
+</ul>
+<h2 id="maxent-maximum-entropy">MaxEnt — Maximum Entropy</h2>
+<ul>
+<li><strong>Engine:</strong> <code>dismo::maxent()</code>
+(<code>dismo</code> 1.3.16) → <strong>maxent.jar</strong> (Java, bundled
+in dismo). <em>Direct dismo call.</em></li>
+<li><strong>Schema params (<code>maxent.json</code>):</strong>
+<code>maximumiterations, defaultprevalence, linear, quadratic, product, threshold, hinge, lq2lqptthreshold, l2lqthreshold, hingethreshold, betamultiplier, beta_threshold, beta_categorical, beta_lqp, beta_hinge, random_seed</code></li>
+</ul>
+<h2 id="bioclim-climate-envelope">Bioclim — Climate Envelope</h2>
+<ul>
+<li><strong>Engine:</strong> <code>dismo::bioclim()</code>
+(<code>dismo</code> 1.3.16). <em>Direct dismo call; percentile climate
+envelope (Nix 1986; Booth et al. 2014).</em></li>
+<li><strong>Schema params (<code>bioclim.json</code>):</strong>
+<code>random_seed</code> only — Bioclim has no tunable
+hyper-parameters.</li>
+</ul>
+<h2 id="sre-surface-range-envelope">SRE — Surface Range Envelope</h2>
+<ul>
+<li><strong>Engine:</strong> <code>biomod2</code> SRE (rectilinear range
+envelope; no external learner package).</li>
+<li><strong>Schema params:</strong> <code>quant</code> (quantile for the
+envelope) (+ shared biomod2 params)</li>
+</ul>
+<hr />
+<p><em>Not covered here (non-SDM / geographic-only / trait models):
+<code>geodist, geoidw, convhull, circles, voronoihull, range_bagging, climatch</code>,
+and the <code>speciestrait_*</code> / <code>traitdiff_*</code>
+functions.</em></p>
+</body>
+</html>
