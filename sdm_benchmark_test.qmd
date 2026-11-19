@@ -228,13 +228,15 @@ bc <- bioclim(pred_nf, pres_train)
  e <- evaluate(pres_test, backg_test, bc, pred_nf)
  pb <- predict(pred_nf, bc, ext=ext, progress='')
  tr <- threshold(e, 'spec_sens')
- pb
+ e
 ```
 
 ```{r bioclim-plot}
  # Map the continuous Bioclim suitability across the study extent.
  # Values near 1 indicate environments closely matching occurrence sites.
  plot(pb, main='Bioclim, raw values')
+ points(pres_train, pch='+', col='green', cex=0.5)
+ points(backg_train, pch='-', col='yellow', cex=0.5)
 ```
 
 ```{r bioclim-save}
@@ -283,10 +285,18 @@ gm2 <- glm(pa ~ bio1+bio5 + bio6 + bio7 + bio8 + bio12 + bio16 + bio17,
 # predict() applies the fitted GLM coefficients cell by cell.
 pg <- predict(predictors, gm2, ext=ext)
 plot(pg, main='GLM/gaussian, raw values')
+points(pres_train, pch='+', col='green', cex=0.5)
+points(backg_train, pch='-', col='yellow', cex=0.5)
 writeRaster(pg,
             filename  = "algo_scientific_check_test/benchmark_predictions/bradypus_variegatus_glm_gaussian.tif",
             format    = "GTiff",
             overwrite = TRUE)
+```
+
+```{r glm-evaluate}
+ # Evaluate GLM performance on the held-out test fold.
+ e_glm <- evaluate(pres_test, backg_test, gm2, predictors)
+ e_glm
 ```
 
 ## RF
@@ -302,10 +312,18 @@ writeRaster(pg,
  rf1 <- randomForest(model, data=envtrain)
  pr <- predict(predictors, rf1, ext=ext)
  plot(pr, main='Random Forest, regression')
+ points(pres_train, pch='+', col='green', cex=0.5)
+ points(backg_train, pch='-', col='yellow', cex=0.5)
  writeRaster(pr,
              filename  = "algo_scientific_check_test/benchmark_predictions/bradypus_variegatus_rf.tif",
              format    = "GTiff",
              overwrite = TRUE)
+```
+
+```{r rf-evaluate}
+ # Evaluate RF performance on the held-out test fold.
+ e_rf <- evaluate(pres_test, backg_test, rf1, predictors)
+ e_rf
 ```
 
 ## GBM_Anguilla_australis
@@ -423,6 +441,76 @@ p <- ggplot() +
   theme_bw()
 
 print(p)
+```
+
+# Part 4.5 — Multi-panel comparison of all algorithm predictions
+
+All four benchmark predictions displayed side by side for visual comparison. Bioclim, GLM, and Random Forest use *Bradypus variegatus* (South America, same extent). GBM uses *Anguilla australis* (New Zealand river grids).
+
+```{r multi-panel-predictions}
+# Display all four algorithm predictions in a 2×2 panel.
+# pb = Bioclim, pg = GLM (Gaussian), pr = Random Forest,
+# p_angaus = GBM (Anguilla australis — different species/extent).
+par(mfrow = c(2, 2), mar = c(3, 3, 3, 4))
+
+plot(pb,       main = "Bioclim")
+points(pres_train, pch = '+', col = 'green',  cex = 0.5)
+points(backg_train, pch = '-', col = 'yellow', cex = 0.5)
+
+plot(pg,       main = "GLM (Gaussian)")
+points(pres_train, pch = '+', col = 'green',  cex = 0.5)
+points(backg_train, pch = '-', col = 'yellow', cex = 0.5)
+
+plot(pr,       main = "Random Forest")
+points(pres_train, pch = '+', col = 'green',  cex = 0.5)
+points(backg_train, pch = '-', col = 'yellow', cex = 0.5)
+
+plot(p_angaus, main = "GBM (Anguilla australis)")
+
+par(mfrow = c(1, 1))
+```
+
+## Histograms of predicted suitability values
+
+```{r multi-panel-histograms}
+# Histograms of raw predicted suitability for all four algorithms.
+# na.rm = TRUE drops ocean/NA cells from Bioclim and RF rasters.
+par(mfrow = c(2, 2), mar = c(4, 4, 3, 1))
+
+hist(values(pb),       main = "Bioclim",
+     xlab = "Suitability", col = "steelblue",   border = "white", na.rm = TRUE)
+hist(values(pg),       main = "GLM (Gaussian)",
+     xlab = "Suitability", col = "darkorange",  border = "white", na.rm = TRUE)
+hist(values(pr),       main = "Random Forest",
+     xlab = "Suitability", col = "forestgreen", border = "white", na.rm = TRUE)
+hist(values(p_angaus), main = "GBM (Anguilla australis)",
+     xlab = "Suitability", col = "mediumpurple", border = "white", na.rm = TRUE)
+
+par(mfrow = c(1, 1))
+```
+
+## Model evaluation summary table
+
+`e`, `e_glm`, and `e_rf` are evaluated on the same held-out fold (group == 1) of the *Bradypus variegatus* dataset. GBM uses *Anguilla australis* with a separate CV scheme internal to `gbm.step()` and is not directly comparable here.
+
+```{r eval-summary-table}
+eval_table <- data.frame(
+  Algorithm   = c("Bioclim", "GLM (Gaussian)", "Random Forest"),
+  N_presences = c(e@np,    e_glm@np,  e_rf@np),
+  N_absences  = c(e@na,    e_glm@na,  e_rf@na),
+  AUC         = round(c(e@auc,  e_glm@auc, e_rf@auc), 6),
+  Cor         = round(c(e@cor,  e_glm@cor, e_rf@cor), 7),
+  Max_TPR_TNR = round(c(threshold(e,     "spec_sens"),
+                         threshold(e_glm, "spec_sens"),
+                         threshold(e_rf,  "spec_sens")), 4)
+)
+
+knitr::kable(
+  eval_table,
+  col.names = c("Algorithm", "N presences", "N absences",
+                "AUC", "cor", "max TPR+TNR at"),
+  caption   = "ModelEvaluation summary — *Bradypus variegatus*, held-out fold 1"
+)
 ```
 
 # Part 5 — Agreement between benchmark and EcoCommons Platform output
