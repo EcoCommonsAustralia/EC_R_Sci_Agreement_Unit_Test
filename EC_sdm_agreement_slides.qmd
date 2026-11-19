@@ -1,0 +1,211 @@
+---
+title: "SDM Scientific-Agreement Unit Tests"
+subtitle: "Cross-validating EcoCommons SDM outputs against reference implementations"
+author: "Xiang Zhao · EcoCommons Australia"
+date: "2026-08-25"
+format:
+  revealjs:
+    theme: simple
+    slide-number: true
+    transition: slide
+    incremental: false
+    center-title-slide: true
+    width: 1280
+    height: 800
+    footer: "EcoCommons Australia · support@ecocommons.org.au"
+---
+
+## Why this suite exists
+
+- Every SDM algorithm on the **EcoCommons platform** should be *scientifically correct*, not just runnable.
+- Each test in the EcoCommons R package (`test-sdm_projection_agreement.R`) runs a **real EcoCommons projection** and compares it to an **independent reference**.
+- Reference sources:
+  1. The algorithm's **own R package** (dismo, biomod2, mgcv, randomForest, earth)
+  2. **Valavi et al. (2021)** published `nsw14` benchmark (NCEAS data)
+  3. Hijmans & Elith, *SDM with R* (dismo Ch. 13) — geographic models
+  4. Verbatim reproduction of **Guisan, Thuiller & Zimmermann (2017)** on *Vulpes vulpes* — SRE, GLM, GAM, MARS, CTA, FDA, ANN, GBM
+- Goal: catch calibration/config drift and guarantee reproducibility across software versions.
+
+## Algorithm coverage — 17 of 19 guarded
+
+::: {.columns}
+::: {.column width="34%"}
+**biomod2**
+
+- GLM · GAM · RF
+- MARS · GBM
+- FDA · ANN · SRE
+- CTA
+:::
+::: {.column width="30%"}
+**dismo**
+
+- MaxEnt
+- BRT
+- Bioclim
+:::
+::: {.column width="34%"}
+**Geographic**
+
+- GeoDist · GeoIDW
+- Convex Hull
+- Circles
+- Voronoi Hull
+:::
+:::
+
+**17 tested** · **Not yet:** Range bagging · Climatch-lite
+
+*Eight learners (SRE, GLM, GAM, MARS, CTA, FDA, ANN, GBM) covered against the HSDM* Vulpes vulpes *reproduction — the deterministic batch (GLM/GAM/MARS/CTA) reproduces exactly; ANN is a deliberate 50× ensemble.*
+
+## The testing workflow
+
+1. Run the **real EcoCommons projection** on the test species/data.
+2. Compare predictions against an **independent reference**, cell by cell.
+3. Score agreement with **correlation metrics**.
+4. Diagnose calibration misalignments (weighting, rescaling).
+5. Align configurations until agreement is reached.
+6. Validate **cross-version reproducibility**.
+
+Test species: *Bradypus variegatus* (sloth) · *Anguilla australis* (eel) · `nsw14` (NSW bird, Valavi) · *Vulpes vulpes* (fox, HSDM).
+
+## Two metrics for agreement
+
+- **Pearson** — agreement on the **absolute** predicted values. Reaches 1.0 only for a straight-line relationship; penalises any scale/calibration difference. The strict headline metric.
+- **Spearman** — agreement on the **ranking** of cells. Invariant to monotonic rescaling.
+
+*High Spearman + lower Pearson = "same science, different scale" — a benign recalibration, not a disagreement.*
+
+**Pass thresholds:** deterministic (SRE, FDA, GBM) ≥ **0.99** · stochastic ANN ensemble ≥ **0.95**
+
+## Reading the agreement scatter
+
+Benchmark (x) vs EcoCommons (y) — the *shape* reveals the *kind* of (dis)agreement:
+
+| Scatter shape | Meaning | Example |
+|---|---|---|
+| **1:1 diagonal line** | exact agreement (Pearson ≈ Spearman ≈ 1) | SRE |
+| **Clean S-curve, no scatter** | deterministic monotonic rescaling — same ranking, benign | FDA (rₛ 1.000, r 0.999) |
+| **Lens / "almond" cloud** | stochastic noise, widest near p ≈ 0.5, tracking *p(1−p)* | GBM (thin), ANN (fat) |
+
+*The S-curve and the almond are two faces of the same sigmoid output: the S is its noiseless skeleton, the almond is that skeleton smeared by run-to-run noise.*
+
+## Calibration was the whole story
+
+Every EcoCommons ↔ reference gap traced to **weighting or rescaling — never the learner**:
+
+| Algorithm | Fix | Pearson |
+|---|---|---|
+| RF | Disable `rescale_all_models` | 0.89 → 0.99 |
+| GLM | Disable `rescale_all_models` | 0.96 → 0.98 |
+| MARS | Prevalence-weighted background down-weighting | 0.72 → 1.00 |
+| GAM | Match presence up-weighting (biomod2 ↔ mgcv) | 0.87 → 1.00 |
+| BRT | Match Valavi's background down-weighting | → 1.00 |
+
+*Only GLM can't be config-matched: biomod2 GLM and `gam::step.Gam` are genuinely different engines (still 0.975 on nsw14).*
+
+## Headline results — all 20 rows pass
+
+| Family | Algorithm | Species | Pearson |
+|---|---|---|---|
+| Profile | Bioclim | *B. variegatus* | 0.980 |
+| Profile | SRE | *V. vulpes* | 1.000 |
+| ML | MaxEnt | *B. variegatus* / nsw14 | 0.987 / 0.989 |
+| ML | Random Forest | *B. variegatus* / nsw14 | 0.998 / 0.986 |
+| ML | BRT | *A. australis* / nsw14 | 0.985 / 1.000 |
+| ML | GBM | *V. vulpes* | 0.999 |
+| ML | ANN (50× ensemble) | *V. vulpes* | 0.996 |
+| Statistical | GLM | *B. variegatus* / nsw14 | 1.000 / 0.975 |
+| Statistical | GAM | nsw14 | 1.000 |
+| Statistical | FDA / MARS | *V. vulpes* / nsw14 | 0.999 / 1.000 |
+| Geographic | GeoDist·ConvHull·GeoIDW·Voronoi | *B. variegatus* | 1.000 |
+
+## Agreement — every environmental test on the 1:1 line
+
+![](slides_images/ec_vs_benchmarks_all.png){fig-align="center" height="560"}
+
+*After aligning weighting (BRT · MARS · GAM) and turning rescaling off (RF · GLM), every panel sits on the 1:1 line — magnitude* and *ranking agree.*
+
+## Geographic models — thin, faithful dismo wrappers
+
+![](slides_images/geo_models_ec_vs_benchmark.png){fig-align="center" height="520"}
+
+*dismo reference (left) vs EcoCommons (right). GeoDist · Convex Hull · GeoIDW · Voronoi Hull all agree at Pearson **1.000**; Circles reproduces the presence footprint exactly (after a two-part bug fix).*
+
+## Valavi nsw14 — reproducing published predictions
+
+![](slides_images/valavi_nsw14_paired_continuous_vs_points.png){fig-align="center" height="470"}
+
+Extracting each raster at Valavi's 702 evaluation sites vs the original CSVs:
+GLM · GAM · MaxEnt · BRT → **1.000** (exact) · MARS → **0.998** · RF → **0.992**. Independent of our package versions.
+
+## HSDM (*Vulpes vulpes*) — EcoCommons reproduces the reference
+
+![](slides_images/ec_hsdm_vulpes_agreement.png){fig-align="center" height="440"}
+
+| Algorithm | Nature | Pearson | Spearman |
+|---|---|---|---|
+| SRE | deterministic | **1.000** | 1.000 |
+| FDA | deterministic | **0.999** | 1.000 |
+| GBM | stochastic (bagging) | **0.999** | 0.999 |
+| ANN (50× ensemble) | stochastic, averaged | **0.996** | 0.993 |
+
+## Reproducibility tracks determinism
+
+Same model re-run under R 3.4.1 (2017) vs current R 4.5.0 (all eight learners):
+
+- **SRE, GLM, CTA, MARS, FDA (deterministic):** bit-identical — CTA reproduces **8542/8542** cells exactly
+- **GAM:** Pearson **0.99995** — the one deterministic drift, from `mgcv`'s version change (not randomness)
+- **GBM ensemble:** Pearson **0.9997** — negligible drift
+- **Single ANN fit:** Pearson **0.945** — non-convex loss lands in a different local minimum
+- **ANN 15× ensemble:** Pearson **0.997** — averaging restores it
+
+The cause isn't the `nnet` version (bit-identical) — it's the **compiled floating-point environment** (R build, C compiler, CPU/FMA, system `libm`) perturbing a non-convex optimiser.
+
+## The ANN "leaf" — why a single net can't be reproduced
+
+![](slides_images/hsdm_ann_leaf.png){fig-align="center" height="420"}
+
+*Disagreement peaks near p ≈ 0.5 and vanishes at 0/1 — it tracks the Bernoulli variance p(1−p), ~13× larger mid-range than at the extremes.* **You cannot reproduce one coin flip; you can reproduce the average of 50.**
+
+## What changes a benchmark — and why regenerating is safe
+
+**In order of impact:** ① package-version drift (tree ensembles / `gbm` worst) · ② R build & compiler toolchain · ③ config/weighting · ④ training-point construction.
+
+- Benchmarks are **regenerated in the pinned CI container** (`ec-rpkg-ci-test-env`), never on a dev laptop.
+- Both benchmark *and* EcoCommons run through the *same* engine → absolute values shift **together**, so Pearson agreement is preserved.
+- **Guards against silently re-baselining away from the paper:**
+  - **Rank-drift check** — warns if Spearman vs the committed `.tif` drops below 0.98
+  - **Literature anchor** — 702-site Pearson/Spearman vs Valavi's original CSVs
+
+## Pinned reproducibility environment
+
+**R 4.2.2** · CRAN snapshot · base image `ec-base-r4.2`
+
+| Package | Version | Role |
+|---|---|---|
+| biomod2 | 4.2-2 | GLM / RF / MARS / GBM / ANN / SRE / FDA engine |
+| dismo | 1.3-9 | BRT (`gbm.step`), MaxEnt, Bioclim, geographic models |
+| gbm | 2.1.8.1 | BRT learner — **version-sensitive** |
+| randomForest | 4.7-1.1 · earth 5.3.2 | RF / MARS learners |
+| terra 1.7-3 · raster 3.6-14 · sf 1.0-9 | | raster I/O, grids, geometry |
+| testthat | 3.1.6 | test runner |
+
+## Takeaways
+
+1. **Calibration over implementation** — every gap was a config difference, not a bug.
+2. **Determinism sets the ceiling** — SRE/FDA reproduce perfectly; GBM ensembles are stable; single ANN fits need averaging.
+3. **Environment pinning is essential** — containerise benchmark regeneration; watch rank drift.
+4. **Geographic models verified** — faithful thin wrappers over dismo (Pearson 1.000).
+5. **ANN 50-net ensemble** — a deliberate, reproducible *improvement* over the single-fit textbook config.
+
+*EcoCommons SDM outputs achieve scientific fidelity, with a replicable baseline for future software versions.*
+
+## References & source
+
+- Source notebook: **EC_sdm_agreement.qmd** (EcoCommons notebook-blog)
+- Valavi et al. (2021) *Ecological Monographs* — `nsw14` / NCEAS benchmark
+- Guisan, Thuiller & Zimmermann (2017) — *Habitat Suitability & Distribution Models*
+- Hijmans & Elith — *Species distribution modeling with R* (dismo, Ch. 13)
+
+Contact: **support@ecocommons.org.au**

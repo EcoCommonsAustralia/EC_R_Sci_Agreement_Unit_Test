@@ -1,0 +1,42 @@
+---
+title: "SDM Scientific-Agreement Unit Tests"
+format:
+  revealjs:
+    theme: simple
+    width: 1280
+    height: 800
+    margin: 0.04
+    slide-number: false
+    footer: "Xiang Zhao · EcoCommons Australia · support@ecocommons.org.au"
+---
+
+## Cross-validating EcoCommons SDM outputs vs reference implementations {.smaller}
+
+Each EcoCommons SDM projection is compared **cell-by-cell** to an independent reference — the algorithm's own R package, **Valavi et al. (2021)** `nsw14`, dismo Ch. 13 (geographic), and a verbatim **Guisan et al. (2017)** *Vulpes vulpes* reproduction — scored on **Pearson** (values) & **Spearman** (ranking).
+
+::: {.columns}
+::: {.column width="52%"}
+**Coverage — 17 of 19 algorithms guarded**
+GLM · GAM · RF · MARS · GBM · FDA · ANN · SRE · CTA · MaxEnt · BRT · Bioclim · 5 geographic. *Not yet: Range bagging · Climatch.*
+
+**All 24 test rows pass** — after aligning **weighting & rescaling** (never the learner):
+RF 0.89→0.99 · GLM 0.96→0.98 · MARS 0.72→1.00 · GAM 0.87→1.00 · BRT →1.00.
+
+**Reproducibility tracks determinism:** SRE/GLM/CTA/MARS/FDA cell-identical (CTA 8542/8542) across R versions; GAM drifts only 0.99995 (mgcv version); GBM 0.9997; a *single* ANN diverges (0.945, non-convex + FP toolchain) → averaged **50× ensemble** 0.996. Benchmarks regenerated in a **pinned CI container**, guarded by a Spearman rank-drift check.
+:::
+::: {.column width="48%"}
+| Family | Algorithm | Pearson |
+|---|---|---|
+| Profile | Bioclim / SRE | 0.980 / 1.000 |
+| ML | MaxEnt / RF | 0.987 / 0.998 |
+| ML | BRT / GBM | 0.985 / 0.999 |
+| ML | ANN (50×) / CTA | 0.996 / 1.000 |
+| Statistical | GLM / GAM | 1.000 / 1.000 |
+| Statistical | FDA / MARS | 0.999 / 1.000 |
+| Geographic | GeoDist…Voronoi | 1.000 |
+
+: {.striped .sm}
+
+**Takeaway:** EcoCommons SDMs achieve scientific fidelity; every gap was calibration, not code.
+:::
+:::

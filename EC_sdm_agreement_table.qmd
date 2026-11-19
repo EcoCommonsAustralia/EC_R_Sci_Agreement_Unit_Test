@@ -1,0 +1,37 @@
+---
+title: "SDM Scientific-Agreement Unit Tests — Coverage"
+format:
+  revealjs:
+    theme: simple
+    width: 1360
+    height: 820
+    margin: 0.03
+    slide-number: false
+    footer: "Xiang Zhao · EcoCommons Australia · support@ecocommons.org.au"
+---
+
+## Algorithm coverage & scientific-test provenance {.smaller}
+
+| Algorithm family | Algorithm | # Sci tests | Paper citation | Sci Unit Test? |
+|---|---|:--:|---|:--:|
+| `biomod2` SDMs | GLM | 3 | McCullagh & Nelder (1989); Valavi et al. (2021); Guisan et al. (2017) | ✅ |
+| `biomod2` SDMs | GAM | 2 | Hastie & Tibshirani (1990); Wood (2017); Valavi et al. (2021); Guisan et al. (2017) | ✅ |
+| `biomod2` SDMs | RF | 2 | Breiman (2001); Valavi et al. (2021) | ✅ |
+| `biomod2` SDMs | MARS | 2 | Friedman (1991); Valavi et al. (2021); Guisan et al. (2017) | ✅ |
+| `biomod2` SDMs | GBM | 1 | Guisan, Thuiller & Zimmermann (2017) | ✅ |
+| `biomod2` SDMs | CTA | 1 | Guisan, Thuiller & Zimmermann (2017) | ✅ |
+| `biomod2` SDMs | FDA | 1 | Guisan, Thuiller & Zimmermann (2017) | ✅ |
+| `biomod2` SDMs | ANN *(50× ensemble)* | 1 | Guisan, Thuiller & Zimmermann (2017) | ✅ |
+| `biomod2` SDMs | SRE | 1 | Nix (1986); Guisan et al. (2017) | ✅ |
+| `dismo` SDMs | MaxEnt | 2 | Phillips, Anderson & Schapire (2006); Valavi et al. (2021) | ✅ |
+| `dismo` SDMs | BRT | 2 | Elith, Leathwick & Hastie (2008); Valavi et al. (2021) | ✅ |
+| `dismo` SDMs | Bioclim | 1 | Nix (1986); Booth et al. (2014) | ✅ |
+| Geographic | GeoDist | 1 | Hijmans & Elith, *SDM with R* (Ch. 13) | ✅ |
+| Geographic | Convex Hull | 1 | Hijmans & Elith, *SDM with R* (Ch. 13) | ✅ |
+| Geographic | Circles | 1 | Hijmans & Elith, *SDM with R* (Ch. 13) | ✅ |
+| Geographic | GeoIDW | 1 | Hijmans & Elith, *SDM with R* (Ch. 13) | ✅ |
+| Geographic | Voronoi Hull | 1 | Hijmans & Elith, *SDM with R* (Ch. 13) | ✅ |
+| Niche / match | Range bagging | 0 | — | ❌ not yet |
+| Niche / match | Climatch-lite | 0 | — | ❌ not yet |
+
+: **17 of 19 algorithms guarded · 24 scientific test rows total** {.striped .sm}
