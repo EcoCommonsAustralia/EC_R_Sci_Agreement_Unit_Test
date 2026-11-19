@@ -50,3 +50,35 @@ po/*~
 
 # RStudio Connect folder
 rsconnect/
+
+# --- Valavi (2021) reference data: large & re-downloadable (OSF / journal supplement) ---
+# Matches the copy under valavi_nsw14/ (and any other location).
+**/Roozbeh_Valavi_2021/
+
+# --- Generated prediction rasters (large; regenerable via valavi_map_continuous.R) ---
+valavi_nsw14_continuous*.tif
+valavi_nsw14_band_*.tif
+
+# --- Other large untracked binaries (data blobs, not source) ---
+MARS-*.zip
+MARS/
+EC_RF/
+17376322/
+*.tif
+!algo_scientific_check_test/**/*.tif
+ec_vs_benchmark_pairs.rds
+
+# --- One-off output screenshots (Jul 2026 plot-restyle before/after record) ---
+brt_compare/
+
+# --- HSDM cross-version harness: installed R 3.4.1 libraries and CRAN-archive sources ---
+hsdm_repro/docker_sre/rlib_*/
+hsdm_repro/docker_sre/biomod2_src/
+hsdm_repro/docker_sre/*.tar.gz
+
+# --- Quarto render output (regenerate with `quarto render <file>.qmd`) ---
+*_files/
+EC_sdm_agreement_onepager.html
+EC_sdm_agreement_slides.html
+EC_sdm_agreement_table.html
+
