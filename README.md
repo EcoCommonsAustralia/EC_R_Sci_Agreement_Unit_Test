@@ -18,13 +18,35 @@ EC_R_Sci_Agreement_Unit_Test/
 ├── maxent_scientific_test_readme.qmd    # Supplementary Quarto document for Maxent
 │                                        # configuration details and comparison
 │
-├── SpeciesdistributionmodelingwithR.pdf # Reference: Hijmans & Elith (2017) SDM tutorial
+├── generate_geographic_benchmarks.R     # Ch. 13 geographic-model benchmarks (geoDist,
+│                                        # convHull, circles, geoIDW, voronoiHull),
+│                                        # reproducing the book's AUC/cor to 7 decimals
+│
+├── geographic_models_book_vs_EC.html    # Book figures vs our benchmarks vs EcoCommons
+├── voronoihull_filter_raster_comparison.html
+│                                        # voronoiHull with/without biomod2 thinning
+├── gitlab_issue_filter_raster.md        # Issue write-up: filter.raster thinning
+│
+├── EC_sdm_agreement_{onepager,slides,table}.qmd
+│                                        # Agreement dashboards (render with Quarto;
+│                                        # figures in slides_images/)
+├── *_reference.md / *_report.{md,html}  # Investigation and reference write-ups
+│                                        # (BRT site weights, biomod2 4.2 vs 4.3, ...)
+│
+├── valavi_nsw14/                        # nsw14 reproduction of Valavi et al. (2021):
+│                                        # scripts and reports (paper data not committed)
+├── hsdm_repro/                          # HSDM Vulpes reproduction (Guisan et al. 2017):
+│                                        # scripts, reports and the data/ subset read by
+│                                        # ecocommons_debug's build_hsdm_vulpes_fixtures.R
 │
 ├── images/                              # Screenshots of Maxent.jar configuration
 │   └── clipboard-*.png
 │
 └── algo_scientific_check_test/          # All test data and outputs (see below)
 ```
+
+The reference book itself (Hijmans & Elith, *Species distribution modeling with R*) is not
+stored here; it ships as the `dismo` package vignette.
 
 ---
 
@@ -57,12 +79,14 @@ algo_scientific_check_test/
 │       ├── bio17.grd / bio17.gri        # Precipitation of driest quarter
 │       └── biome.grd / biome.gri        # WWF terrestrial biome (categorical)
 │
-├── benchmark_predictions/               # Benchmark prediction rasters produced by
-│   │                                    # sdm_benchmark_test.qmd (generated on render)
-│   ├── bradypus_variegatus_bioclim.tif
-│   ├── bradypus_variegatus_glm_gaussian.tif
-│   ├── bradypus_variegatus_rf.tif
-│   └── anguilla_australis_gbm.tif
+├── benchmark_predictions/               # Benchmark prediction rasters
+│   ├── bradypus_variegatus_bioclim.tif      # } produced by sdm_benchmark_test.qmd
+│   ├── bradypus_variegatus_glm_gaussian.tif # }
+│   ├── bradypus_variegatus_rf.tif           # }
+│   ├── anguilla_australis_gbm.tif           # }
+│   ├── bradypus_variegatus_maxent_avg.tif   # Maxent v3.4.4 mean cloglog prediction
+│   └── bradypus_variegatus_{geodist,convhull,circles,geoidw,voronoihull}.tif
+│                                            # produced by generate_geographic_benchmarks.R
 │
 ├── gbm_anguilla-data/                   # Input data for GBM (Anguilla australis)
 │   ├── Anguilla_train.csv               # Training records from dismo package
@@ -110,10 +134,17 @@ algo_scientific_check_test/
 2. **Generate benchmarks** — render `sdm_benchmark_test.qmd` to fit each algorithm and write prediction rasters to `algo_scientific_check_test/benchmark_predictions/`.
 3. **Compare outputs** — Part 5 of `sdm_benchmark_test.qmd` uses `EC_compare_rasters()` to compute correlation, RMSE, MAE, and binary agreement metrics between benchmark and EcoCommons platform predictions.
 
+4. **Geographic models** — run `Rscript generate_geographic_benchmarks.R` to write the five Ch. 13 benchmarks to `benchmark_predictions/`. It prints each model's AUC and correlation beside the book's.
+
 ```bash
 quarto render sdm_benchmark_test.qmd
 quarto render maxent_scientific_test_readme.qmd
+Rscript generate_geographic_benchmarks.R
 ```
+
+The runnable agreement tests live in the EcoCommons R package
+(`ecocommons_debug/tests/testthat/test-sdm_projection_agreement.R`, 24 tests). The
+reader-facing summary is the notebook-blog page `notebooks/sdm_agreement/EC_sdm_agreement.qmd`.
 
 ---
 
@@ -126,6 +157,20 @@ quarto render maxent_scientific_test_readme.qmd
 | Random Forest (regression) | *Bradypus variegatus* | `bradypus_variegatus_rf.tif` |
 | GBM / BRT | *Anguilla australis* | `anguilla_australis_gbm.tif` |
 | Maxent v3.4.4 (cloglog) | *Bradypus variegatus* | `bradypus_variegatus_avg.tif` |
+| Geographic Distance (geoDist) | *Bradypus variegatus* | `bradypus_variegatus_geodist.tif` |
+| Convex Hull | *Bradypus variegatus* | `bradypus_variegatus_convhull.tif` |
+| Circles | *Bradypus variegatus* | `bradypus_variegatus_circles.tif` |
+| Inverse Distance Weighted (geoIDW) | *Bradypus variegatus* | `bradypus_variegatus_geoidw.tif` |
+| Voronoi Hull | *Bradypus variegatus* | `bradypus_variegatus_voronoihull.tif` |
+
+The geographic benchmarks reproduce Hijmans & Elith Ch. 13 exactly (AUC and correlation to 7
+decimals) for geoDist, convHull, circles and geoIDW. **Known limitation:** the book's exact
+100-point sample for voronoiHull can't be replicated, so that benchmark uses the book's method
+with our own random sample, and its map differs from the book's figure.
+
+Other references reproduced here and used by the EcoCommons agreement suite: Valavi et al.
+(2021) nsw14 (GLM, GAM, MARS, RF, BRT, MaxEnt; `valavi_nsw14/`) and Guisan, Thuiller &
+Zimmermann (2017) *Vulpes vulpes* (SRE, FDA, ANN, GBM, GLM, GAM, MARS, CTA; `hsdm_repro/`).
 
 ---
 
@@ -144,4 +189,4 @@ quarto render maxent_scientific_test_readme.qmd
 
 Author: Xiang Zhao, Claude Sonnet 4.6 (Anthropic)
 Contact: support@ecocommons.org.au
-Date: April 2026
+Date: April 2026 (updated November 2026)

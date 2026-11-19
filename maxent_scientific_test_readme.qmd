@@ -181,8 +181,8 @@ EC_compare_rasters <- function(r1_path,
 ```{r}
 
 res <- EC_compare_rasters(
-  "~/dev/EC_R_1.3.2.2/ecocommons/tests/algo_scientific_check_test/maxent_tutorial-data_3_4_4/outputs/bradypus_variegatus_avg.tif",
-  "~/dev/EC_R_1.3.2.2/ecocommons/tests/algo_scientific_check_test/maxent_tutorial-data_3_4_4/outputs/Proj_current_bradypus.variegatus_maxent_cloglog.tif",
+  "algo_scientific_check_test/maxent_tutorial-data_3_4_4/outputs/bradypus_variegatus_avg.tif",
+  "algo_scientific_check_test/maxent_tutorial-data_3_4_4/outputs/Proj_current_bradypus.variegatus_maxent_cloglog.tif",
   threshold = 0.5
 )
 
