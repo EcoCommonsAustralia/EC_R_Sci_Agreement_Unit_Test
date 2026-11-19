@@ -1,0 +1,255 @@
+---
+title: "Reproducing SRE, FDA & ANN — *Vulpes vulpes*"
+subtitle: "Habitat Suitability and Distribution Models (Guisan, Thuiller & Zimmermann 2017), Part 3, §9.2 & §11.3–11.4"
+date: "`r format(Sys.Date())`"
+output:
+  html_document:
+    theme: flatly
+    toc: true
+    toc_float: true
+    number_sections: true
+    df_print: kable
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
+                      fig.width = 9, fig.height = 6, dpi = 110)
+suppressPackageStartupMessages({
+  library(biomod2); library(mda); library(nnet)
+  library(raster); library(pROC); library(ggplot2)
+})
+set.seed(555)
+preds <- c("bio3", "bio7", "bio11", "bio12")
+
+## biomod2 4.x removed level.plot(); minimal grey-scale point-map replacement
+level.plot <- function(data, XY, cex = 0.35, title = "") {
+  rng <- range(data, na.rm = TRUE)
+  sc  <- if (diff(rng) > 0) (data - rng[1]) / diff(rng) else rep(0, length(data))
+  plot(XY[, 1], XY[, 2], col = grey(1 - sc), pch = 16, cex = cex,
+       xlab = "", ylab = "", main = title, asp = 1)
+}
+
+## Univariate response curves, computed as in the book's response.plot2():
+## vary one predictor across its observed range, hold the others at their mean.
+response_curves <- function(models, X, predict_fun, n = 100) {
+  means <- colMeans(X)
+  do.call(rbind, lapply(names(models), function(mname) {
+    m <- models[[mname]]
+    do.call(rbind, lapply(colnames(X), function(v) {
+      grid <- as.data.frame(t(replicate(n, means)))
+      grid[[v]] <- seq(min(X[[v]]), max(X[[v]]), length.out = n)
+      data.frame(model = mname, variable = v,
+                 value = grid[[v]], pred = predict_fun(m, grid))
+    }))
+  }))
+}
+```
+
+# Overview
+
+This document reproduces the **flexible discriminant analysis (FDA, §11.3)** and
+**artificial neural network (ANN, §11.4)** examples from Part 3 of the book, for the
+red fox *Vulpes vulpes*, using predictors `bio3, bio7, bio11, bio12`.
+
+Two adaptations were needed for **biomod2 4.2.2** (the book targeted the 2017 release):
+
+- `level.plot()` was removed → replaced with a small base-R grey-scale point plotter.
+- `biomod2:::.CV.nnet` was renamed → **`bm_CVnnet`** (same role: pick `size`/`decay`).
+
+Beyond the book's point-based figures, we also project both fitted models onto the
+**current and future bioclim rasters** — the continuous-map step the book formalizes
+later (Part 5 / Part 6). The discrimination metric is **AUC**, exactly as the book
+uses it (`pROC` / `Hmisc::somers2()["C"]`).
+
+# Data
+
+```{r data}
+mammals_data <- read.csv("data/tabular/species/mammals_and_bioclim_table.csv", row.names = 1)
+X  <- mammals_data[, preds]
+XY <- mammals_data[, c("X_WGS84", "Y_WGS84")]
+y  <- mammals_data$VulpesVulpes
+data.frame(presences = sum(y == 1), absences = sum(y == 0), total = length(y))
+```
+
+# SRE — Surface Range Envelope / BIOCLIM (§9.2)
+
+The book runs `sre()` at three envelope quantiles (0, 0.025, 0.05); wider quantiles
+trim environmental extremes and shrink the predicted envelope. `sre()` is deprecated
+in biomod2 4.x, so we call its replacement **`bm_SRE`** (same algorithm).
+
+```{r sre-fit, fig.cap="SRE binary predictions at three envelope quantiles (book Fig 9.1)."}
+sre_pred <- function(q) bm_SRE(resp.var = y, expl.var = X, new.env = X, quant = q)
+pred_SRE_100 <- sre_pred(0)       # 100% envelope
+pred_SRE_975 <- sre_pred(0.025)   # 97.5%
+pred_SRE_95  <- sre_pred(0.05)    # 95%
+
+par(mfrow = c(2, 2))
+level.plot(y,            XY, title = "Original data")
+level.plot(pred_SRE_100, XY, title = "SRE 100%")
+level.plot(pred_SRE_975, XY, title = "SRE 97.5%")
+level.plot(pred_SRE_95,  XY, title = "SRE 95%")
+```
+
+```{r sre-table}
+data.frame(
+  quantile   = c("100%", "97.5%", "95%"),
+  predicted_presences = c(sum(pred_SRE_100), sum(pred_SRE_975), sum(pred_SRE_95)),
+  observed_presences  = sum(y)
+)
+```
+
+SRE is a **binary** envelope method (presence/absence only — no probability), which is
+why these maps are two-tone rather than a suitability gradient.
+
+# FDA — Flexible Discriminant Analysis (§11.3)
+
+```{r fda-fit}
+fda_mod  <- fda(VulpesVulpes ~ 1 + bio3 + bio7 + bio11 + bio12,
+                data = mammals_data, method = mars)
+fda_mod$confusion
+FDA.pred <- predict(fda_mod, X, type = "posterior")[, 2]
+```
+
+# ANN — Artificial Neural Network (§11.4)
+
+```{r ann-fit}
+set.seed(555)
+nnet.Init <- nnet(X, y, size = 2, rang = 0.1, decay = 5e-4, maxit = 200, trace = FALSE)
+
+set.seed(555)
+CV_nnet    <- bm_CVnnet(Input = X, Target = y)   # book: biomod2:::.CV.nnet
+best_size  <- as.numeric(CV_nnet[1, 1])
+best_decay <- as.numeric(CV_nnet[1, 2])
+
+set.seed(555)
+nnet.Final <- nnet(X, y, size = best_size, rang = 0.1, decay = best_decay,
+                   maxit = 200, trace = FALSE)
+
+nnet.Init.pred  <- predict(nnet.Init,  X)
+nnet.Final.pred <- predict(nnet.Final, X)
+CV_nnet
+```
+
+CV-selected hyperparameters: **size = `r best_size`, decay = `r best_decay`**.
+
+# Performance — AUC (the book's metric)
+
+```{r auc}
+auc_of <- function(p) as.numeric(pROC::auc(pROC::roc(y, as.numeric(p), quiet = TRUE)))
+data.frame(
+  model = c("FDA", "ANN (init)", "ANN (final)"),
+  AUC   = round(c(auc_of(FDA.pred), auc_of(nnet.Init.pred), auc_of(nnet.Final.pred)), 3)
+)
+```
+
+# Point-based predictions (book Figs 11.4 & 11.7)
+
+```{r point-maps, fig.cap="Fitted habitat suitability at the observed points."}
+par(mfrow = c(2, 2))
+level.plot(y,               XY, title = "Original data")
+level.plot(FDA.pred,        XY, title = "FDA")
+level.plot(nnet.Init.pred,  XY, title = "nnet.Init")
+level.plot(nnet.Final.pred, XY, title = "nnet.Final")
+```
+
+# Response curves — FDA (book Fig 11.5)
+
+```{r rc-fda, fig.height=3.2, fig.cap="FDA response curves: predicted prob. of occurrence vs. each predictor, others held at their mean."}
+fda_pf <- function(m, d) predict(m, d, type = "posterior")[, 2]
+rc_fda <- response_curves(list(FDA = fda_mod), X, fda_pf)
+
+ggplot(rc_fda, aes(value, pred)) +
+  geom_line() +
+  facet_grid(~ variable, scales = "free_x") +
+  labs(x = "", y = "prob of occ") + theme_bw()
+```
+
+# Response curves — ANN, init vs final (book Fig 11.8)
+
+```{r rc-ann, fig.height=3.2, fig.cap="ANN response curves. Dashed = initial (size 2, decay 5e-4); solid = CV-optimized final model."}
+ann_pf <- function(m, d) as.numeric(predict(m, d))
+rc_ann <- response_curves(list(`nnet.Init` = nnet.Init, `nnet.Final` = nnet.Final),
+                          X, ann_pf)
+
+ggplot(rc_ann, aes(value, pred, linetype = model)) +
+  geom_line() +
+  facet_grid(~ variable, scales = "free_x") +
+  scale_linetype_manual(values = c(`nnet.Init` = "dashed", `nnet.Final` = "solid")) +
+  labs(x = "", y = "prob of occ", linetype = "") +
+  theme_bw() + theme(legend.position = "top")
+```
+
+# GBM — Boosted Regression Trees (§12.3)
+
+Verbatim book configuration: `distribution="bernoulli"`, `n.trees=10000`,
+`interaction.depth=3`, `shrinkage=0.01`, `bag.fraction=0.5`, `cv.folds=10`.
+The book sets no seed before `gbm()`; we add `set.seed(555)` so this run is
+reproducible (the original is not, run-to-run, because of bagging/CV).
+
+```{r gbm-fit}
+library(gbm)
+set.seed(555)
+GBM.mod <- gbm(VulpesVulpes ~ bio3 + bio7 + bio11 + bio12, data = mammals_data,
+               distribution = "bernoulli", n.trees = 10000, interaction.depth = 3,
+               shrinkage = 0.01, bag.fraction = 0.5, cv.folds = 10)
+```
+
+```{r gbm-perf, fig.height=4, fig.cap="Book Fig 12.4: training error (black) vs. CV error (green); dashed line = optimal number of trees."}
+gbm.mod.perf <- gbm.perf(GBM.mod, method = "cv", plot.it = TRUE)
+```
+
+Optimal number of trees selected by CV: **`r gbm.mod.perf`**.
+
+```{r gbm-varimp}
+summary(GBM.mod, method = relative.influence, plotit = FALSE)
+```
+
+```{r gbm-rc, fig.height=3.2, fig.cap="Book Fig 12.5/12.6a: GBM response curves at the optimal tree count."}
+gbm_pf  <- function(m, d) predict(m, d, type = "response", n.trees = gbm.mod.perf)
+rc_gbm  <- response_curves(list(GBM = GBM.mod), X, gbm_pf)
+ggplot(rc_gbm, aes(value, pred)) +
+  geom_line() + facet_grid(~ variable, scales = "free_x") +
+  labs(x = "", y = "prob of occ") + theme_bw()
+```
+
+```{r gbm-map, fig.height=4, fig.cap="Book Fig 12.7: observed vs. GBM-predicted habitat suitability at the observed points."}
+GBM.pred <- predict(GBM.mod, mammals_data[, preds], type = "response", n.trees = gbm.mod.perf)
+par(mfrow = c(1, 2))
+level.plot(y,        XY, title = "Original data")
+level.plot(GBM.pred, XY, title = "GBM")
+```
+
+GBM training AUC: **`r round(as.numeric(pROC::auc(pROC::roc(y, GBM.pred, quiet = TRUE))), 3)`**.
+
+# Continuous raster projection (current & future)
+
+```{r project, fig.height=9, fig.cap="Continuous suitability surfaces projected from the fitted models (current & future)."}
+load_stack <- function(dir) {
+  s <- stack(file.path(dir, paste0(preds, ".grd"))); names(s) <- preds; s
+}
+cur <- load_stack("data/raster/bioclim/current/grd")
+fut <- load_stack("data/raster/bioclim/future/grd")
+
+fda_fun  <- function(model, data) predict(model, data, type = "posterior")[, 2]
+gbm_rfun <- function(model, data) predict(model, data, type = "response", n.trees = gbm.mod.perf)
+fda_cur  <- raster::predict(cur, fda_mod,    fun = fda_fun)
+fda_fut  <- raster::predict(fut, fda_mod,    fun = fda_fun)
+nnet_cur <- raster::predict(cur, nnet.Final)
+nnet_fut <- raster::predict(fut, nnet.Final)
+gbm_cur  <- raster::predict(cur, GBM.mod,    fun = gbm_rfun)
+gbm_fut  <- raster::predict(fut, GBM.mod,    fun = gbm_rfun)
+
+par(mfrow = c(3, 2))
+plot(fda_cur,  main = "FDA - current", zlim = c(0, 1))
+plot(fda_fut,  main = "FDA - future",  zlim = c(0, 1))
+plot(nnet_cur, main = "ANN - current", zlim = c(0, 1))
+plot(nnet_fut, main = "ANN - future",  zlim = c(0, 1))
+plot(gbm_cur,  main = "GBM - current", zlim = c(0, 1))
+plot(gbm_fut,  main = "GBM - future",  zlim = c(0, 1))
+```
+
+# Session info
+
+```{r session}
+sessionInfo()
+```

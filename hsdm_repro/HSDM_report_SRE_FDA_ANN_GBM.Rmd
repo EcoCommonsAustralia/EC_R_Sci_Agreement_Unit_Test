@@ -1,0 +1,510 @@
+---
+title: "Reproducing SRE · FDA · ANN · GBM"
+subtitle: "*Vulpes vulpes* — Habitat Suitability and Distribution Models (Guisan, Thuiller & Zimmermann 2017)"
+author: "Reproduction of the book's `Part_3.Rmd` GitHub code"
+date: "`r format(Sys.Date())`"
+output:
+  html_document:
+    theme: flatly
+    highlight: tango
+    toc: true
+    toc_float: true
+    toc_depth: 3
+    number_sections: true
+    df_print: kable
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, message = FALSE, warning = FALSE,
+                      fig.width = 9, dpi = 110)
+suppressPackageStartupMessages({
+  library(biomod2); library(mda); library(nnet); library(gbm)
+  library(raster); library(pROC); library(ggplot2)
+})
+set.seed(555)
+preds <- c("bio3", "bio7", "bio11", "bio12")
+
+## --- biomod2 4.x compatibility shims (see "Reproduction notes") -------------
+## The book targeted biomod2 3.x. Three helpers it relied on were removed or
+## renamed in 4.x; we reconstruct only these, leaving all model calls verbatim.
+
+## level.plot(): removed in 4.x -> minimal grey-scale spatial point map.
+## Low values map to light grey (not pure white) so absences stay visible on a
+## white background; high values map to black.
+level.plot <- function(data, XY, cex = 0.3, title = "") {
+  rng <- range(data, na.rm = TRUE)
+  sc  <- if (diff(rng) > 0) (data - rng[1]) / diff(rng) else rep(0, length(data))
+  plot(XY[, 1], XY[, 2], col = grey(0.85 * (1 - sc)), pch = 16, cex = cex,
+       xlab = "", ylab = "", main = title, asp = 1)
+}
+
+auc_of <- function(obs, pred)
+  as.numeric(pROC::auc(pROC::roc(obs, as.numeric(pred), quiet = TRUE)))
+
+## Univariate response curves, as in the book's response.plot2():
+## vary one predictor across its observed range, hold the others at their mean.
+response_curves <- function(models, X, predict_fun, n = 100) {
+  means <- colMeans(X)
+  do.call(rbind, lapply(names(models), function(mname) {
+    m <- models[[mname]]
+    do.call(rbind, lapply(colnames(X), function(v) {
+      grid <- as.data.frame(t(replicate(n, means)))
+      grid[[v]] <- seq(min(X[[v]]), max(X[[v]]), length.out = n)
+      data.frame(model = mname, variable = v, value = grid[[v]],
+                 pred = as.numeric(predict_fun(m, grid)))
+    }))
+  }))
+}
+```
+
+# Introduction
+
+This report reproduces four habitat-suitability algorithms from the book's public
+GitHub code (`Part_3.Rmd`), all for the red fox *Vulpes vulpes*:
+
+| Algorithm | Book § | Package / function |
+|---|---|---|
+| **SRE** — Surface Range Envelope (BIOCLIM) | 9.2 | `biomod2::sre()` |
+| **FDA** — Flexible Discriminant Analysis | 11.3 | `mda::fda()` |
+| **ANN** — Artificial Neural Network | 11.4 | `nnet::nnet()` |
+| **GBM** — Boosted Regression Trees | 12.3 | `gbm::gbm()` |
+
+For **each** algorithm the report gives: the **verbatim repo code & configuration**,
+the **runnable reproduction** (identical config; any 4.x shim flagged), a **model
+performance check**, and a **prediction map**. All use the same four predictors:
+`bio3, bio7, bio11, bio12`.
+
+## Reproduction notes (fidelity)
+
+- **Data**: unchanged — the repo's own `mammals_and_bioclim_table.csv` and bioclim rasters.
+- **Model configuration**: identical to the book (formulas, hyper-parameters, seeds).
+- **Package versions**: current CRAN, **not** the 2017 versions. biomod2 4.2.2 replaces
+  three removed/renamed helpers — `level.plot()` (shim above), `sre()` → `bm_SRE()`,
+  `biomod2:::.CV.nnet()` → `bm_CVnnet()`. These do not change model configuration.
+
+```{r versions, echo=FALSE}
+data.frame(package = c("biomod2","mda","nnet","gbm","raster","pROC"),
+           version = sapply(c("biomod2","mda","nnet","gbm","raster","pROC"),
+                            function(p) as.character(packageVersion(p))),
+           row.names = NULL)
+```
+
+# Data
+
+```{r data}
+## Book: mammals_data <- read.csv("tabular/species/mammals_and_bioclim_table.csv", row.names=1)
+mammals_data <- read.csv("data/tabular/species/mammals_and_bioclim_table.csv", row.names = 1)
+X  <- mammals_data[, preds]
+XY <- mammals_data[, c("X_WGS84", "Y_WGS84")]
+y  <- mammals_data$VulpesVulpes
+data.frame(presences = sum(y == 1), absences = sum(y == 0),
+           total = length(y), prevalence = round(mean(y), 3))
+```
+
+# SRE — Surface Range Envelope (§9.2)
+
+### Repo code & configuration {-}
+
+```{r sre-book, eval=FALSE}
+# Part_3.Rmd (§9.2) — verbatim
+library(biomod2)
+pred_BIOCLIM = sre(Response = mammals_data$VulpesVulpes,
+                   Explanatory = mammals_data[,c("bio3", "bio7", "bio11", "bio12")],
+                   NewData = mammals_data[,c("bio3", "bio7", "bio11", "bio12")],
+                   Quant = 0)
+pred_BIOCLIM_025 = sre(Response = ..., Quant = 0.025)   # 97.5% envelope
+pred_BIOCLIM_05  = sre(Response = ..., Quant = 0.05)    # 95%  envelope
+```
+
+> **4.x shim:** `sre()` is deprecated; we call `bm_SRE(resp.var, expl.var, new.env, quant)`
+> — identical algorithm and quantile configuration.
+
+### Reproduction {-}
+
+```{r sre-fit}
+sre_pred     <- function(q) bm_SRE(resp.var = y, expl.var = X, new.env = X, quant = q)
+pred_BIOCLIM     <- sre_pred(0)      # 100%
+pred_BIOCLIM_025 <- sre_pred(0.025)  # 97.5%
+pred_BIOCLIM_05  <- sre_pred(0.05)   # 95%
+```
+
+### Performance check {-}
+
+SRE is a **binary** envelope (presence/absence, no probability), so we evaluate with a
+confusion matrix and threshold-based metrics rather than AUC.
+
+```{r sre-perf}
+sre_metrics <- function(pred, obs) {
+  tp <- sum(pred == 1 & obs == 1); tn <- sum(pred == 0 & obs == 0)
+  fp <- sum(pred == 1 & obs == 0); fn <- sum(pred == 0 & obs == 1)
+  sens <- tp / (tp + fn); spec <- tn / (tn + fp)
+  c(sensitivity = sens, specificity = spec, TSS = sens + spec - 1)
+}
+round(rbind(`100%`  = sre_metrics(pred_BIOCLIM,     y),
+            `97.5%` = sre_metrics(pred_BIOCLIM_025, y),
+            `95%`   = sre_metrics(pred_BIOCLIM_05,  y)), 3)
+```
+
+### Prediction map {-}
+
+```{r sre-map, fig.height=7, fig.cap="Book Fig 9.1: SRE binary predictions at three envelope quantiles."}
+par(mfrow = c(2, 2))
+level.plot(y,                XY, title = "Original data")
+level.plot(pred_BIOCLIM,     XY, title = "SRE 100%")
+level.plot(pred_BIOCLIM_025, XY, title = "SRE 97.5%")
+level.plot(pred_BIOCLIM_05,  XY, title = "SRE 95%")
+```
+
+*(SRE has no response-curve subsection: it is a binary rectilinear envelope, not a
+fitted probability surface, so a smooth predictor-response relationship is undefined.)*
+
+# FDA — Flexible Discriminant Analysis (§11.3)
+
+### Repo code & configuration {-}
+
+```{r fda-book, eval=FALSE}
+# Part_3.Rmd (§11.3) — verbatim
+library(mda)
+fda_mod = fda(VulpesVulpes ~ 1+bio3+bio7+bio11+bio12, data=mammals_data, method=mars)
+fda_mod$confusion
+FDA.pred = predict(fda_mod, mammals_data[,c("bio3","bio7","bio11","bio12")], type = "posterior")[,2]
+level.plot(mammals_data$VulpesVulpes, XY=..., title="Original data")
+level.plot(FDA.pred, XY=..., title="FDA")
+```
+
+### Reproduction {-}
+
+```{r fda-fit}
+fda_mod  <- fda(VulpesVulpes ~ 1 + bio3 + bio7 + bio11 + bio12,
+                data = mammals_data, method = mars)
+FDA.pred <- predict(fda_mod, X, type = "posterior")[, 2]
+```
+
+### Performance check {-}
+
+```{r fda-perf}
+fda_mod$confusion                                   # book's own evaluation
+c(AUC = round(auc_of(y, FDA.pred), 3))              # added for comparability
+```
+
+### Prediction map {-}
+
+```{r fda-map, fig.height=4, fig.cap="Book Fig 11.4: observed vs. FDA-predicted suitability."}
+par(mfrow = c(1, 2))
+level.plot(y,        XY, title = "Original data")
+level.plot(FDA.pred, XY, title = "FDA")
+```
+
+### Response curves {-}
+
+```{r fda-rc, fig.height=3.2, fig.cap="Book Fig 11.5: FDA response curves (other predictors held at their mean)."}
+rc_fda <- response_curves(list(FDA = fda_mod), X,
+                          function(m, d) predict(m, d, type = "posterior")[, 2])
+ggplot(rc_fda, aes(value, pred)) + geom_line() +
+  facet_grid(~ variable, scales = "free_x") +
+  labs(x = "", y = "prob of occ") + theme_bw()
+```
+
+# ANN — Artificial Neural Network (§11.4)
+
+### Repo code & configuration {-}
+
+```{r ann-book, eval=FALSE}
+# Part_3.Rmd (§11.4) — verbatim
+library(nnet)
+set.seed(555)
+nnet.Init = nnet(mammals_data[,c("bio3","bio7","bio11","bio12")], mammals_data$VulpesVulpes,
+                 size = 2, rang = 0.1, decay = 5e-4, maxit = 200)
+set.seed(555)
+CV_nnet = biomod2:::.CV.nnet(Input = ..., Target = mammals_data$VulpesVulpes)
+nnet.Final = nnet(..., size = CV_nnet[1,1], rang = 0.1, decay = CV_nnet[1,2], maxit = 200, trace=F)
+nnet.Init.pred  = predict(nnet.Init,  ...)
+nnet.Final.pred = predict(nnet.Final, ...)
+```
+
+> **4.x shim:** `biomod2:::.CV.nnet()` was renamed to **`bm_CVnnet()`** (same role:
+> cross-validate `size`/`decay`). Everything else is verbatim.
+
+### Reproduction {-}
+
+```{r ann-fit}
+set.seed(555)
+nnet.Init  <- nnet(X, y, size = 2, rang = 0.1, decay = 5e-4, maxit = 200, trace = FALSE)
+
+set.seed(555)
+CV_nnet    <- bm_CVnnet(Input = X, Target = y)
+best_size  <- as.numeric(CV_nnet[1, 1]); best_decay <- as.numeric(CV_nnet[1, 2])
+
+set.seed(555)
+nnet.Final <- nnet(X, y, size = best_size, rang = 0.1, decay = best_decay,
+                   maxit = 200, trace = FALSE)
+nnet.Init.pred  <- predict(nnet.Init,  X)
+nnet.Final.pred <- predict(nnet.Final, X)
+CV_nnet
+```
+
+CV-selected hyper-parameters: **size = `r best_size`, decay = `r best_decay`**.
+
+### Performance check {-}
+
+```{r ann-perf}
+c(`AUC init`  = round(auc_of(y, nnet.Init.pred),  3),
+  `AUC final` = round(auc_of(y, nnet.Final.pred), 3))
+```
+
+### Prediction map {-}
+
+```{r ann-map, fig.height=7, fig.cap="Book Fig 11.7: observed vs. ANN (initial and CV-tuned final)."}
+par(mfrow = c(2, 2))
+level.plot(y,               XY, title = "Original data")
+level.plot(nnet.Init.pred,  XY, title = "nnet.Init")
+level.plot(nnet.Final.pred, XY, title = "nnet.Final")
+```
+
+### Response curves {-}
+
+```{r ann-rc, fig.height=3.2, fig.cap="Book Fig 11.8: ANN response curves. Dashed = initial (size 2), solid = CV-tuned final."}
+rc_ann <- response_curves(list(nnet.Init = nnet.Init, nnet.Final = nnet.Final), X,
+                          function(m, d) predict(m, d))
+ggplot(rc_ann, aes(value, pred, linetype = model)) + geom_line() +
+  facet_grid(~ variable, scales = "free_x") +
+  scale_linetype_manual(values = c(nnet.Init = "dashed", nnet.Final = "solid")) +
+  labs(x = "", y = "prob of occ", linetype = "") +
+  theme_bw() + theme(legend.position = "top")
+```
+
+# GBM — Boosted Regression Trees (§12.3)
+
+### Repo code & configuration {-}
+
+```{r gbm-book, eval=FALSE}
+# Part_3.Rmd (§12.3) — verbatim
+library(gbm)
+GBM.mod <- gbm(VulpesVulpes ~ bio3+bio7+bio11+bio12, data=mammals_data,
+               distribution = "bernoulli", n.trees = 10000, interaction.depth = 3,
+               shrinkage = 0.01, bag.fraction = 0.5, cv.folds = 10)
+gbm.mod.perf = gbm.perf(GBM.mod, method = "cv", plot.it = T)
+summary(GBM.mod, method = relative.influence, plotit = F)
+GBM.pred <- predict(GBM.mod, newdata = ..., type = "response", n.trees = gbm.mod.perf)
+level.plot(GBM.pred, XY = ..., title = "GBM")
+```
+
+> **Note:** the book sets no seed before `gbm()`; we add `set.seed(555)` so this run is
+> reproducible (the original is not, run-to-run, due to bagging + CV). Configuration is verbatim.
+
+### Reproduction {-}
+
+```{r gbm-fit}
+set.seed(555)
+GBM.mod <- gbm(VulpesVulpes ~ bio3 + bio7 + bio11 + bio12, data = mammals_data,
+               distribution = "bernoulli", n.trees = 10000, interaction.depth = 3,
+               shrinkage = 0.01, bag.fraction = 0.5, cv.folds = 10)
+```
+
+```{r gbm-perf-plot, fig.height=4, fig.cap="Book Fig 12.4: training error (black) vs. CV error (green); dashed = optimal trees."}
+gbm.mod.perf <- gbm.perf(GBM.mod, method = "cv", plot.it = TRUE)
+```
+
+### Performance check {-}
+
+```{r gbm-perf}
+GBM.pred <- predict(GBM.mod, X, type = "response", n.trees = gbm.mod.perf)
+c(`optimal trees` = gbm.mod.perf, AUC = round(auc_of(y, GBM.pred), 3))
+summary(GBM.mod, method = relative.influence, plotit = FALSE)   # variable importance
+```
+
+### Prediction map {-}
+
+```{r gbm-map, fig.height=4, fig.cap="Book Fig 12.7: observed vs. GBM-predicted habitat suitability."}
+par(mfrow = c(1, 2))
+level.plot(y,        XY, title = "Original data")
+level.plot(GBM.pred, XY, title = "GBM")
+```
+
+### Response curves {-}
+
+```{r gbm-rc, fig.height=3.2, fig.cap="Book Fig 12.5/12.6: GBM response curves at the optimal tree count."}
+rc_gbm <- response_curves(list(GBM = GBM.mod), X,
+                          function(m, d) predict(m, d, type = "response", n.trees = gbm.mod.perf))
+ggplot(rc_gbm, aes(value, pred)) + geom_line() +
+  facet_grid(~ variable, scales = "free_x") +
+  labs(x = "", y = "prob of occ") + theme_bw()
+```
+
+# Cross-model summary
+
+Discrimination (training AUC) across the probabilistic models; SRE is binary so it is
+summarised by TSS at the 97.5% envelope instead.
+
+```{r summary-table, echo=FALSE}
+data.frame(
+  model  = c("SRE (97.5%)", "FDA", "ANN (final)", "GBM"),
+  metric = c("TSS",         "AUC", "AUC",         "AUC"),
+  value  = round(c(sre_metrics(pred_BIOCLIM_025, y)["TSS"],
+                   auc_of(y, FDA.pred),
+                   auc_of(y, nnet.Final.pred),
+                   auc_of(y, GBM.pred)), 3),
+  row.names = NULL)
+```
+
+# Bonus: continuous raster projection (current)
+
+Beyond the book's point maps, project the three probabilistic models onto the repo's
+current bioclim rasters to obtain continuous suitability surfaces.
+
+```{r project, fig.height=7, fig.cap="Continuous current-climate suitability from FDA, ANN and GBM."}
+cur <- stack(file.path("data/raster/bioclim/current/grd", paste0(preds, ".grd")))
+names(cur) <- preds
+
+fda_cur <- raster::predict(cur, fda_mod,
+                           fun = function(m, d) predict(m, d, type = "posterior")[, 2])
+ann_cur <- raster::predict(cur, nnet.Final)
+gbm_cur <- raster::predict(cur, GBM.mod,
+                           fun = function(m, d) predict(m, d, type = "response", n.trees = gbm.mod.perf))
+
+par(mfrow = c(2, 2))
+plot(fda_cur, main = "FDA - current", zlim = c(0, 1))
+plot(ann_cur, main = "ANN - current", zlim = c(0, 1))
+plot(gbm_cur, main = "GBM - current", zlim = c(0, 1))
+```
+
+# Cross-R-version reproducibility (R 3.4.1 vs R 4.5.0)
+
+To test how faithfully each model reproduces under the book's **original 2017
+software**, we re-ran SRE, FDA, ANN and GBM inside a Docker container pinned to the
+period-correct stack and diffed the predictions against the current run:
+
+| Component | Old environment (Docker) | Current environment |
+|---|---|---|
+| R | **3.4.1** (2017-06-30) | 4.5.0 (2025) |
+| SRE | biomod2 **3.3-7** `sre()` verbatim | biomod2 4.2.2 |
+| FDA | **mda 0.4-9** (2017) | mda 0.5-5 |
+| ANN | **nnet 7.3-12** (ships with R 3.4.1) | nnet 7.3-20 |
+| GBM | **gbm 2.1.3** (2017) | gbm 2.2.3 |
+
+Same data, same configuration, same `set.seed(555)`. Predictions from the old
+container are read back from `docker_sre/out_*.csv`.
+
+```{r xver-load, echo=FALSE}
+dsre_o <- read.csv("docker_sre/out_pred_R341.csv");     dsre_n <- read.csv("docker_sre/out_pred_R450host.csv")
+dfda_o <- read.csv("docker_sre/out_fda_R341.csv");      dfda_n <- read.csv("docker_sre/out_fda_R450host.csv")
+dann_o <- read.csv("docker_sre/out_ann_R341.csv");      dann_n <- read.csv("docker_sre/out_ann_R450host.csv")
+dens_o <- read.csv("docker_sre/out_annens_R341.csv");   dens_n <- read.csv("docker_sre/out_annens_R450host.csv")
+dgbm_o <- read.csv("docker_sre/out_gbm_R341.csv");      dgbm_n <- read.csv("docker_sre/out_gbm_R450host.csv")
+```
+
+## Agreement table {-}
+
+```{r xver-table, echo=FALSE}
+data.frame(
+  model      = c("SRE (binary, 97.5%)", "FDA", "ANN — single fit",
+                 "ANN — 15x ensemble", "GBM"),
+  determinism= c("deterministic", "deterministic (MARS)",
+                 "stochastic (random init)", "stochastic, averaged",
+                 "stochastic (bagging + CV)"),
+  agreement  = c(sprintf("%.2f%% cells identical", 100*mean(dsre_o$q0.025 == dsre_n$q0.025)),
+                 sprintf("Pearson r = %.4f", cor(dfda_o$fda, dfda_n$fda)),
+                 sprintf("Pearson r = %.4f", cor(dann_o$final, dann_n$final)),
+                 sprintf("Pearson r = %.4f", cor(dens_o$ensemble, dens_n$ensemble)),
+                 sprintf("Pearson r = %.4f", cor(dgbm_o$gbm,   dgbm_n$gbm))),
+  `max|diff|`= c("0 (exact)",
+                 sprintf("%.4f", max(abs(dfda_o$fda   - dfda_n$fda))),
+                 sprintf("%.3f", max(abs(dann_o$final - dann_n$final))),
+                 sprintf("%.3f", max(abs(dens_o$ensemble - dens_n$ensemble))),
+                 sprintf("%.3f", max(abs(dgbm_o$gbm   - dgbm_n$gbm)))),
+  verdict    = c("Exact reproduction", "Exact reproduction",
+                 "Diverges across versions", "Divergence largely fixed",
+                 "Near-identical"),
+  row.names = NULL)
+```
+
+**Reading it:** reproducibility tracks determinism. **SRE** (quantile envelope) and **FDA**
+(MARS) have no randomness → **bit-identical** across R versions (SRE is also identical to
+the modern `bm_SRE`). **GBM** is stochastic but its ensemble averaging washes most of it
+out → near-identical (tiny differences from a different CV-optimal tree count, 9931 vs
+9980). **A single ANN** is the fragile one: different local minima across environments give
+visibly different surfaces (some cells differ by up to
+`r round(max(abs(dann_o$final - dann_n$final)),2)`). **Averaging 15 ANN fits** collapses
+that divergence — cross-version agreement jumps from
+*r* = `r round(cor(dann_o$final, dann_n$final),3)` to
+*r* = `r round(cor(dens_o$ensemble, dens_n$ensemble),3)` — because the mean over many local
+minima is stable even though each individual fit is not. This is *why* GBM (an ensemble by
+construction) barely drifts, and it is the practical fix when you can't pin the software stack.
+
+## Why does ANN diverge — didn't we use the same configuration? {-}
+
+We did: same data, same `size=6, decay=0.001, rang=0.1, maxit=200`, same `set.seed(555)`.
+Yet ANN drifts while SRE/FDA are exact. A three-step diagnostic pins down why:
+
+1. **It is not the RNG.** The initial random weights are *bit-identical* across versions
+   (`-0.025849, 0.076514, 0.038549, …` under both) — `set.seed(555)` gives the same
+   `runif` draws to both `nnet` 7.3-12 and 7.3-20.
+2. **It is not our config.** With a *fixed* starting weight vector, both versions converge
+   to the **exact same loss (2134.959)** — identical inputs → identical answer.
+3. **It is the optimisation.** From the seeded start the network **does not converge within
+   `maxit=200`** (nnet reports `convergence = 1` in both), and even when allowed to run to
+   convergence the two versions settle into **different local minima**:
+
+```{r ann-sweep, echo=FALSE}
+o <- readRDS("docker_sre/sweep_ann_R341.rds"); n <- readRDS("docker_sre/sweep_ann_R450host.rds")
+do.call(rbind, lapply(names(o), function(k) data.frame(
+  maxit     = o[[k]]$maxit,
+  converged = ifelse(o[[k]]$conv == 0, "yes", "no"),
+  loss_R341 = round(o[[k]]$val, 2),
+  loss_R450 = round(n[[k]]$val, 2),
+  `pred r`  = round(cor(o[[k]]$pred, n[[k]]$pred), 4), check.names = FALSE)))
+```
+
+**The mechanism:** `nnet` minimises a **non-convex** loss by BFGS. Tiny floating-point
+differences between the two `nnet`/R/BLAS builds are enough to nudge the descent into
+**different basins of attraction**, so the two versions arrive at different weight vectors.
+At the book's `maxit=200` the nets are still mid-descent (not converged), giving *r* = 0.945;
+letting them converge only lifts agreement to a *plateau* of *r* ≈ 0.971 (losses 565 vs 572)
+— it never reaches 1.0, because they have genuinely found different minima.
+
+This is the crux of the whole comparison: **SRE and FDA have a single deterministic answer,
+so any correct implementation reproduces it; ANN's answer is one of many local optima, and
+which one you get depends on the exact arithmetic of the software stack.** GBM sits between —
+stochastic, but ensemble-averaged, so version drift stays small (*r* = 0.9997).
+
+### The "leaf" signature — agree when confident, disagree when uncertain {-}
+
+Plotting the two versions against each other, the ANN cloud forms a distinctive **lens / leaf
+shape**: pinched onto the 1:1 line at the corners, bulging in the middle. This is not noise —
+it is exactly what "different local minima" looks like:
+
+- **At the extremes** (suitability near 0 or 1) the network output is **saturated**; saturated
+  values barely depend on the exact weights, so both versions land on essentially the same
+  number → the two tips of the leaf pinch onto the diagonal.
+- **In the mid-range** you are on the steep part of the response, where small weight
+  differences move the output a lot; the two versions' different decision boundaries send
+  these uncertain cells to different values → the fat belly of the leaf.
+
+The bar panel makes it quantitative: mean cross-version disagreement is ~13× larger near
+suitability 0.5 (≈0.48) than at the saturated ends (≈0.04). *(The leaf is also flat-topped
+because the two local minima have different ceilings — R 4.5.0 saturates at max 0.919, R
+3.4.1 at 0.975.)* SRE/FDA would collapse this to a straight line; GBM to a very thin leaf.
+
+```{r ann-leaf-fig, echo=FALSE, out.width="70%", fig.align="center", fig.cap="ANN cross-version scatter (the leaf) and disagreement by suitability band."}
+knitr::include_graphics("ann_leaf.png")
+```
+
+## Side-by-side prediction maps & agreement: R 3.4.1 vs R 4.5.0 {-}
+
+Each row is one model: the old-R map, the new-R map (columns 1–2 share the suitability
+scale, with observed occurrences overlaid as rings — red = presence, grey = absence), and
+the agreement scatter — old (x) vs new (y) with the dashed 1:1 line, Pearson *r*, and dots
+coloured by observed status (red = presence, grey = absence). Continuous models use a
+viridis stretch; binary SRE uses green (presence) / grey (absence). The two ANN rows
+contrast a **single fit** (the divergent "leaf") with a **15× ensemble** (the same model
+averaged over 15 seeds), which pulls the cloud back onto the 1:1 line.
+
+```{r xver-fig, echo=FALSE, out.width="100%", fig.cap="Cross-R-version agreement for SRE, FDA, single ANN, 15x-ensemble ANN, and GBM (styling after the EcoCommons sdm_agreement notebook)."}
+knitr::include_graphics("xversion_agreement.png")
+```
+
+# Session info
+
+```{r session, echo=FALSE}
+sessionInfo()
+```
